@@ -3,6 +3,7 @@ import UIKit
 import UserNotifications
 import PhotosUI
 import UniformTypeIdentifiers
+import Security
 
 // Taply UI v1 — design finalized 2026-12-13 (v13 set + approval v15 + history v14).
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
@@ -37,16 +38,14 @@ struct TaplyTabView: View {
     @State private var tab = 0
     var body: some View {
         TabView(selection: $tab) {
-            TaplyHomePage(openConnection: openConnection)
+            TaplyHomePage(openConnection: openConnection, openCommand: { tab = 2 })
                 .tabItem { Label("主页", systemImage: "house") }.tag(0)
             TaplyTasksPage()
                 .tabItem { Label("任务", systemImage: "list.bullet") }.tag(1)
-            TaplyConnectionPage(openConnection: openConnection)
-                .tabItem { Label("连接", systemImage: "infinity") }.tag(2)
-            TaplyHistoryPage()
-                .tabItem { Label("记录", systemImage: "clock") }.tag(3)
+            TaplyCommandPage(isTab: true)
+                .tabItem { Label("指令", systemImage: "mic.fill") }.tag(2)
             TaplySettingsPage(openConnection: openConnection, openSettings: openSettings)
-                .tabItem { Label("设置", systemImage: "gearshape") }.tag(4)
+                .tabItem { Label("设置", systemImage: "gearshape") }.tag(3)
         }
         .tint(.blue)
     }
@@ -58,12 +57,35 @@ private struct TaplyHeader: View {
     let title: String
     let subtitle: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Taply").font(.headline).foregroundStyle(.blue)
-            Text(title).font(.system(size: 32, weight: .bold))
-            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Circle().fill(Color.blue).frame(width: 8, height: 8)
+                    Text("Taply").font(.headline).foregroundStyle(.blue)
+                }
+                Text(title).font(.system(size: 34, weight: .bold))
+                    .tracking(-0.5)
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            // Dog mascot peeking beside the title, same on every page.
+            ZStack {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.blue.gradient)
+                    .frame(width: 52, height: 52)
+                    .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
+                Image(systemName: "dog.fill")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
+                Image(systemName: "pawprint.fill")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.pink)
+                    .offset(x: 17, y: 17)
+            }
+            .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 4)
     }
 }
 
@@ -72,7 +94,11 @@ private struct TaplyCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(.horizontal, 16)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20))
+            .background(Color(.systemBackground),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.04), lineWidth: 1))
+            .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
     }
 }
 
@@ -97,10 +123,12 @@ private struct TaplyRow: View {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 8))
+                .frame(width: 32, height: 32)
+                .background(color.gradient,
+                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .shadow(color: color.opacity(0.25), radius: 4, y: 2)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body)
+                Text(title).font(.body.weight(.medium))
                 if let subtitle {
                     Text(subtitle).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -117,7 +145,7 @@ private struct TaplyRow: View {
                     .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .contentShape(Rectangle())
     }
 }
@@ -175,8 +203,8 @@ private struct TaplyPage<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) { content }
-                .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
+            VStack(alignment: .leading, spacing: 16) { content }
+                .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 32)
         }
         .background(Color(.systemGroupedBackground))
     }
@@ -188,8 +216,10 @@ private struct TaplyBlackButton: View {
     var body: some View {
         Button(action: action) {
             Text(title).font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(maxWidth: .infinity).frame(height: 50)
-                .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: .infinity).frame(height: 52)
+                .background(Color.black,
+                            in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
         }
     }
 }
@@ -407,29 +437,27 @@ enum TaplyFastLane {
 private struct TaplyHomePage: View {
     @Environment(AppModel.self) private var model
     var openConnection: () -> Void
+    var openCommand: () -> Void = {}
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showRecovery = false
     @State private var showWatermarkPreview = false
     @State private var detail: TaplyDetail? = nil
-    @State private var showCommand = false
+    @State private var showHistory = false
+    @State private var showDeploy = false
+    @AppStorage("taplyExecutor") private var executor = "Muse"
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "主页", subtitle: "Muse 直接控制，手机只是执行器")
-            Button { showCommand = true } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "mic.fill").font(.title3.weight(.semibold))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("说一句话").font(.headline)
-                        Text("交代 Muse 做事，指令保存在这里").font(.footnote).opacity(0.85)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 18).frame(height: 68)
-                .background(Color.blue, in: RoundedRectangle(cornerRadius: 20))
+            TaplyHeader(title: "主页", subtitle: "当前模型正在待命，随时叫我")
+            TaplyCard {
+                let connected = taplyRelayLabel(model).0 == "正常"
+                    && taplyLoopbackLabel(model).0 == "正常"
+                TaplyRow(icon: "checkmark.circle.fill",
+                         color: connected ? .green : .orange,
+                         title: connected ? "已连接" : "还没连上",
+                         subtitle: connected ? "远程与回环都正常" : "点开看连接状态",
+                         trailing: connected ? "在线" : "检查",
+                         trailingColor: connected ? .green : .orange) { openConnection() }
             }
-            .buttonStyle(.plain)
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
@@ -440,6 +468,13 @@ private struct TaplyHomePage: View {
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                          subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) { openConnection() }
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "bell.fill", color: .red, title: "签名剩余",
+                         subtitle: "到期前提前提醒", trailing: "设置",
+                         trailingColor: .blue) {
+                    detail = TaplyDetail(title: "签名剩余",
+                        body: "免费签名 7 天一续。去设置页「签名到期提醒」填到期日，提前 1/2/3 天弹本地通知提醒你续签。")
+                }
             }
             TaplyCard {
                 TaplyRow(icon: "shield.fill", color: .green, title: "批准闸门",
@@ -460,18 +495,34 @@ private struct TaplyHomePage: View {
                         }
                     }
             }
-            TaplyBlackButton(title: "连接与配对") { openConnection() }
-            Button { showRecovery = true } label: {
-                Text("断线了？看恢复三步").font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity).frame(height: 50)
-                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
+            TaplyCard {
+                TaplyRow(icon: "infinity", color: .blue, title: "连接配对",
+                         subtitle: "查看配对状态") { openConnection() }
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
+                         title: "部署自己的中继",
+                         subtitle: "一步一步引导你完成") { showDeploy = true }
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "shield.fill", color: .green, title: "安全说明",
+                         subtitle: "锁屏和付款须你确认") {
+                    detail = TaplyDetail(title: "安全说明",
+                        body: "锁屏和付款须你确认；发送和付款先经你批准；你在聊天界面时不操作手机，你说开始才动。")
+                }
             }
-            Text("锁屏和付款须你确认 · 随时喊停")
-                .font(.footnote).foregroundStyle(.secondary)
+            TaplyCard {
+                TaplyRow(icon: "arrow.uturn.backward.circle.fill", color: .orange,
+                         title: "断线了？看恢复三步",
+                         subtitle: "关开会话 · 输密码 · 查回环") { showRecovery = true }
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "clock.fill", color: .gray, title: "操作记录",
+                         subtitle: "看最近做过什么") { showHistory = true }
+            }
         }
         .sheet(isPresented: $showRecovery) { TaplyRecoveryPage() }
-        .sheet(isPresented: $showCommand) { TaplyCommandPage() }
+        .sheet(isPresented: $showHistory) { TaplyHistoryPage() }
+        .sheet(isPresented: $showDeploy) {
+            TaplyDeployGuidePage(openConnection: openConnection)
+        }
         .taplyDetailSheet(item: $detail)
         .taplyCompletionWatermark(isPresented: $showWatermarkPreview,
                                   title: "已完成路线规划",
@@ -479,6 +530,35 @@ private struct TaplyHomePage: View {
     }
 }
 
+
+
+private enum TaplyKeychain {
+    private static let account = "taply-model-key"
+    static func save(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty, let data = value.data(using: .utf8) else { return }
+        var add = query
+        add[kSecValueData as String] = data
+        SecItemAdd(add as CFDictionary, nil)
+    }
+    static func read() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let value = String(data: data, encoding: .utf8) else { return "" }
+        return value
+    }
+}
 
 // MARK: - Command page (say one sentence)
 //
@@ -488,7 +568,11 @@ private struct TaplyHomePage: View {
 // can use the keyboard microphone for dictation.
 
 private struct TaplyCommandPage: View {
+    var isTab: Bool = false
     @AppStorage("taplyCommands") private var stored = ""
+    @AppStorage("taplyExecutor") private var executor = "Muse"
+    @State private var modelKey = TaplyKeychain.read()
+    @State private var showKey = false
     @State private var draft = ""
     @State private var voiceHint = false
     @State private var approvalDecision = ""
@@ -507,14 +591,39 @@ private struct TaplyCommandPage: View {
             HStack {
                 Text("Taply").font(.headline).foregroundStyle(.blue)
                 Spacer()
-                Button("取消") { dismiss() }
+                if !isTab { Button("取消") { dismiss() } }
             }
             Text("说一句话").font(.system(size: 32, weight: .bold))
-            Text("当前由 Muse 在聊天里执行；别的 App 接入还没接通，这里保存的指令不会自己跑。")
+            Text("执行方由你选，名称可改；别的 App 接入还没接通，这里保存的指令不会自己跑。")
                 .font(.footnote).foregroundStyle(.secondary)
             TaplyCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("执行方", selection: $executor) {
+                        Text("Muse").tag("Muse")
+                        Text("App 里配置的模型").tag("App 里配置的模型")
+                    }
+                    TextField("执行方名称", text: $executor)
+                        .textFieldStyle(.roundedBorder)
+                    Text("模型密钥").font(.body.weight(.semibold))
+                    HStack(spacing: 10) {
+                        if showKey {
+                            TextField("模型密钥", text: $modelKey)
+                        } else {
+                            SecureField("模型密钥", text: $modelKey)
+                        }
+                        Button(showKey ? "隐藏" : "显示") { showKey.toggle() }
+                            .font(.subheadline)
+                    }
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: modelKey) { TaplyKeychain.save(modelKey) }
+                    Text("密钥只存本机钥匙串，不上传。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 10)
+            }
+            TaplyCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField("想让 Muse 做什么", text: $draft, axis: .vertical)
+                    TextField("想让 \(executor) 做什么", text: $draft, axis: .vertical)
                         .lineLimit(2...4)
                         .focused($inputFocused)
                         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -579,7 +688,7 @@ private struct TaplyCommandPage: View {
                 }
                 .padding(.vertical, 14)
             }
-            Text("批准卡样式").font(.headline)
+            Text("需要你批准").font(.headline)
             TaplyCard {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -688,7 +797,7 @@ private struct TaplyCommandPage: View {
 // Personal task summary with real add/edit/delete and local notifications.
 // Storage: @AppStorage lines "id|title|category|whenText|mode|dateISO".
 // Presets seed once, then are fully user-editable and deletable.
-// Types: 到点提醒我 (notification only) / 到点请 Muse 操作 (notification at
+// Types: 到点提醒我 (notification only) / 到点自动操作 (notification at
 // the set time; iOS cannot tap other apps from lock screen/background, so the
 // user unlocks and confirms in chat before anything operates).
 
@@ -699,8 +808,8 @@ private enum TaplyTaskNotifications {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = title
-            content.body = mode == "到点请 Muse 操作"
-                ? "到点了。请解锁手机，在聊天里确认后 Muse 再操作；锁屏后台不能自动点。"
+            content.body = mode == "到点自动操作"
+                ? "到点了。请解锁手机确认后，再由你在指令页选的模型或 Muse 操作；锁屏后台不能自动点。"
                 : "到点了，这是你交代的提醒。"
             content.sound = .default
             let comps = Calendar.current.dateComponents(
@@ -731,10 +840,10 @@ private struct TaplyTasksPage: View {
     @State private var formDate = Date().addingTimeInterval(3600)
 
     private let categories = ["拍P地块", "小说更新", "订机票查价", "旅游清单", "生活琐事"]
-    private let modes = ["到点提醒我", "到点请 Muse 操作"]
+    private let modes = ["到点提醒我", "到点自动操作"]
     private let presetLines = [
         "拍P地块照片|拍P地块|班次日 白班13:50 / 夜班20:00|到点提醒我||",
-        "小说更新|小说更新|每天每本2章|到点请 Muse 操作||",
+        "小说更新|小说更新|每天每本2章|到点自动操作||",
         "订机票查价|订机票查价|时间未定|到点提醒我||",
         "旅游清单|旅游清单|出发前|到点提醒我||",
         "生活琐事|生活琐事|时间未定|到点提醒我||",
@@ -765,11 +874,11 @@ private struct TaplyTasksPage: View {
                         body: "本地通知已接通：新增或编辑任务时选好日期和时分，到点手机会弹通知。第一次保存会请求通知权限，请点允许；没允许就不会响，可在系统设置里打开 Taply 通知。")
                 }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "hand.tap.fill", color: .blue, title: "到点请 Muse 操作",
+                TaplyRow(icon: "hand.tap.fill", color: .blue, title: "到点自动操作",
                          subtitle: "到点先通知 · 解锁确认后才操作",
                          trailing: "需确认", trailingColor: .orange) {
-                    detail = TaplyDetail(title: "到点请 Muse 操作",
-                        body: "锁屏和后台不能自动点别的App，这是苹果的限制。到点会先弹通知，你解锁后在聊天里说开始、批准发送和付款，我再操作手机。")
+                    detail = TaplyDetail(title: "到点自动操作",
+                        body: "锁屏和后台不能自动点别的App，这是苹果的限制。到点先叫你确认再动手，执行方由你在指令页选的模型或 Muse 决定；发送和付款先批准。")
                 }
             }
             TaplyBlackButton(title: "+ 交代一件事") {
@@ -855,7 +964,7 @@ private struct TaplyTasksPage: View {
                 Text("到点怎么办").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 modeCard("到点提醒我", "手机弹通知提醒你")
-                modeCard("到点请 Muse 操作", "到点先叫你确认，再动手")
+                modeCard("到点自动操作", "到点先叫你确认，再动手")
                 Text("备注").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 TextField("备注（可不填）", text: $formNote)
@@ -908,13 +1017,21 @@ private struct TaplyTasksPage: View {
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             if parts.count == 4 {
                 changed = true
-                let mode = parts[3].contains("操作") ? "到点请 Muse 操作" : "到点提醒我"
+                let mode = parts[3].contains("操作") ? "到点自动操作" : "到点提醒我"
                 return [UUID().uuidString, parts[0], parts[1], parts[2], mode, "", ""]
                     .joined(separator: "|")
             }
             if parts.count == 6 {
                 changed = true
-                return (parts + [""]).joined(separator: "|")
+                var migrated = parts + [""]
+                if migrated[4].contains("操作") { migrated[4] = "到点自动操作" }
+                return migrated.joined(separator: "|")
+            }
+            if parts.count == 7 && parts[4].contains("操作") && parts[4] != "到点自动操作" {
+                changed = true
+                var migrated = parts
+                migrated[4] = "到点自动操作"
+                return migrated.joined(separator: "|")
             }
             return line
         }
@@ -997,7 +1114,7 @@ private struct TaplyConnectionPage: View {
                          subtitle: taplyRelayHost(model),
                          trailing: relay.0, trailingColor: relay.1) { openConnection() }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "sparkles", color: .purple, title: "Muse",
+                TaplyRow(icon: "sparkles", color: .purple, title: "执行方",
                          subtitle: "主智能体 · 可操作手机",
                          trailing: model.relayStatus == .ready ? "已连接" : "未连接",
                          trailingColor: model.relayStatus == .ready ? .green : .secondary) { openConnection() }
