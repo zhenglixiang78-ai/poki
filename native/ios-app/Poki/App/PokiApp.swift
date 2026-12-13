@@ -144,10 +144,10 @@ struct RootView: View {
     /// The right-hand column when both columns fit.
     @State private var wide: HomeRoute = .chat
     @State private var threadsOpen = false
-    @State private var detailsOpen = true // Taply: land on status/settings, hide built-in agent entry
+    @State private var detailsOpen = false // Taply: land on Taply home
     @State private var signingInForVoice = false
     @State private var resumeVoiceAfterSignIn = false
-    @State private var detailsPath: NavigationPath = { var p = NavigationPath(); p.append(DetailsRoute.connection); return p }()
+    @State private var detailsPath = NavigationPath()
     @State private var searchNavigation = ConversationSearchNavigation()
     private var searchJump: ConversationSearchJump? { searchNavigation.pending }
     /// The welcome is up, over everything (`FirstRunGuide`): after a fresh install or a new version.
@@ -227,7 +227,10 @@ struct RootView: View {
     }
 
     private func chatPage(split: Bool) -> some View {
-        ChatView(
+        TaplyTabView(openConnection: { openDetails([DetailsRoute.connection]) },
+                     openSettings: { openDetails() })
+        // Original chat kept below, unreachable in Taply v1.
+        if false { ChatView(
             sharedDraft: $draft,
             openVoice: openLiveVoice,
             openChatGPTSignIn: { signingInForVoice = true },
@@ -247,6 +250,7 @@ struct RootView: View {
         // The bear stops drawing where it is out of sight: behind the open drawer or the profile over the
         // chat.
         .environment(\.bearCovered, threadsOpen || welcoming || whatsNewOpen || (detailsOpen && !showsSidebar))
+        }
     }
 
     @ViewBuilder private func destination(_ route: HomeRoute, split: Bool) -> some View {
