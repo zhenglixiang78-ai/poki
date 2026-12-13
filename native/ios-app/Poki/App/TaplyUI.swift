@@ -4,6 +4,10 @@ import SwiftUI
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
 // SF Symbols icons. External connection / automation live in the original pages, reached
 // through the callbacks; this layer only presents status and preferences.
+// Siri fast lane (settings design taply-settings-siri-ui-v1, confirmed 2026-12-13):
+// simple tasks (call / message / alarm) go through the system front door in seconds,
+// complex tasks stay with Taply screen taps. The toggle + routing classifier below are
+// in; actually invoking Siri / Shortcuts / the on-device model from chat is NOT wired yet.
 
 struct TaplyTabView: View {
     var openConnection: () -> Void
@@ -304,15 +308,100 @@ private struct TaplyRecoveryPage: View {
     }
 }
 
+// MARK: - Siri fast-lane routing
+//
+// Decision only: which lane a request should take. Execution is not wired yet —
+// the agent layer still has to call Siri / Shortcuts (or the on-device model for
+// understanding) for .siri, and the existing screen-tap automation for .taply.
+// Payment / send always stay behind the approval gate in both lanes.
+
+enum TaplyRoute {
+    case siri   // simple task, system front door, seconds
+    case taply  // complex task, screen taps
+}
+
+enum TaplyTaskRouter {
+    private static let siriKeywords = [
+        "打电话", "拨打", "呼叫", "发消息", "发短信", "发微信",
+        "闹钟", "提醒我", "定时提醒", "查天气", "天气怎么样",
+    ]
+    private static let taplyKeywords = [
+        "外卖", "比价", "打车", "选车型", "发小说", "发章节",
+        "团购", "买", "下单", "付款", "评论", "点赞",
+    ]
+
+    /// Classify one user request. When the fast lane is off, everything is Taply.
+    /// Complex keywords win over simple ones (e.g. "打车" contains no simple match,
+    /// but "发消息问外卖到了吗" still needs the screen).
+    static func route(for text: String, siriFastLaneEnabled: Bool) -> TaplyRoute {
+        guard siriFastLaneEnabled else { return .taply }
+        if taplyKeywords.contains(where: { text.contains($0) }) { return .taply }
+        if siriKeywords.contains(where: { text.contains($0) }) { return .siri }
+        return .taply
+    }
+}
+
 // MARK: - Settings + preferred apps
 
 private struct TaplySettingsPage: View {
     var openSettings: () -> Void
     @AppStorage("taplySilentMode") private var silent = true
+    @AppStorage("taplySiriFastLane") private var siriFastLane = true
     @State private var showPreferred = false
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "设置", subtitle: "模式、优选、闸门都在这里")
+            TaplyHeader(title: "设置", subtitle: "简单事走正门，复杂事 Taply 点屏幕")
+            // Siri fast lane — per taply-settings-siri-ui-v1.
+            TaplyCard {
+                HStack(spacing: 12) {
+                    Image(systemName: "bolt.fill").font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 30, height: 30)
+                        .background(Color.purple.gradient, in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Siri 快速通道").font(.body.weight(.semibold))
+                        Text("简单事走系统正门").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $siriFastLane).labelsHidden()
+                }
+                .padding(.vertical, 10)
+                Divider().padding(.leading, 42)
+                Text("不点屏幕，不等读屏，几秒办完")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.vertical, 10)
+            }
+            Text("简单事 · 走 Siri").font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            TaplyCard {
+                TaplyRow(icon: "phone.fill", color: .green, title: "打电话",
+                         trailing: "几秒", trailingColor: .green)
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "message.fill", color: .green, title: "发消息",
+                         trailing: "几秒", trailingColor: .green)
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "alarm.fill", color: .orange, title: "闹钟和提醒",
+                         trailing: "几秒", trailingColor: .green)
+            }
+            Text("复杂事 · 走 Taply").font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            TaplyCard {
+                TaplyRow(icon: "fork.knife", color: .pink, title: "点外卖比价",
+                         trailing: "点屏幕", trailingColor: .blue)
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "car.fill", color: .blue, title: "打车选车型",
+                         trailing: "点屏幕", trailingColor: .blue)
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "doc.text.fill", color: .blue, title: "发小说章节",
+                         trailing: "点屏幕", trailingColor: .blue)
+            }
+            TaplyCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("怎么分流").font(.headline)
+                    Text("你说一句，简单事 Siri 秒办；\n复杂事 Taply 做，付款发送先批准。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 14)
+            }
             TaplyCard {
                 HStack(spacing: 12) {
                     Image(systemName: "moon.fill").font(.system(size: 15, weight: .semibold))
