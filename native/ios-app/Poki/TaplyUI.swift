@@ -235,11 +235,11 @@ private struct TaplyCompletionWatermarkModifier: ViewModifier {
     var seconds: Double = 30
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) {
+            .overlay(alignment: .bottom) {
                 if isPresented {
                     TaplyCompletionWatermark(title: title, detail: detail)
-                        .padding(.top, 10)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .padding(.bottom, 90)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
             }
@@ -287,6 +287,17 @@ private func taplyLoopbackLabel(_ model: AppModel) -> (String, Color) {
     case .checking: return ("检查中", .orange)
     case .noAnswer: return ("无响应", .red)
     case .off: return ("未开", .secondary)
+    }
+}
+
+/// Subtitle consistent with the loopback label: never "未开" next to "会话开着".
+@MainActor
+private func taplyLoopbackSubtitle(_ model: AppModel) -> String {
+    switch model.loopback.state {
+    case .working: return "自动化会话开着，回环通"
+    case .checking: return "正在检查回环"
+    case .noAnswer: return model.sessionOn ? "会话开着，但回环无响应" : "自动化会话没开"
+    case .off: return "自动化会话没开"
     }
 }
 
@@ -409,7 +420,7 @@ private struct TaplyHomePage: View {
                          trailing: relay.0, trailingColor: relay.1) { openConnection() }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
-                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) { openConnection() }
             }
             TaplyCard {
@@ -493,24 +504,23 @@ private struct TaplyTasksPage: View {
     @State private var formTitle = ""
     @State private var formCategory = "生活琐事"
     @State private var formMode = "到点提醒我"
-    @State private var formHasDate = true
+    @State private var formNote = ""
     @State private var formDate = Date().addingTimeInterval(3600)
 
     private let categories = ["拍P地块", "小说更新", "订机票查价", "旅游清单", "生活琐事"]
     private let modes = ["到点提醒我", "到点请 Muse 操作"]
     private let presetLines = [
-        "拍P地块照片|拍P地块|班次日 白班13:50 / 夜班20:00|到点提醒我|",
-        "小说更新|小说更新|每天每本2章|到点请 Muse 操作|",
-        "订机票查价|订机票查价|时间未定|到点提醒我|",
-        "旅游清单|旅游清单|出发前|到点提醒我|",
-        "生活琐事|生活琐事|时间未定|到点提醒我|",
+        "拍P地块照片|拍P地块|班次日 白班13:50 / 夜班20:00|到点提醒我||",
+        "小说更新|小说更新|每天每本2章|到点请 Muse 操作||",
+        "订机票查价|订机票查价|时间未定|到点提醒我||",
+        "旅游清单|旅游清单|出发前|到点提醒我||",
+        "生活琐事|生活琐事|时间未定|到点提醒我||",
     ]
 
     private var items: [[String]] {
-        stored.split(separator: "
-").map {
+        stored.split(separator: "\n").map {
             $0.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-        }.filter { $0.count == 6 }
+        }.filter { $0.count == 7 }
     }
 
     private func dateText(_ iso: String) -> String {
@@ -542,7 +552,7 @@ private struct TaplyTasksPage: View {
             TaplyBlackButton(title: "+ 交代一件事") {
                 editingIndex = nil
                 formTitle = ""; formCategory = "生活琐事"
-                formMode = "到点提醒我"; formHasDate = true
+                formMode = "到点提醒我"; formNote = ""
                 formDate = Date().addingTimeInterval(3600)
                 showForm = true
             }
@@ -590,58 +600,106 @@ private struct TaplyTasksPage: View {
         .taplyDetailSheet(item: $detail)
         .sheet(isPresented: $showForm) {
             TaplyPage {
-                TaplyHeader(title: editingIndex == nil ? "交代一件事" : "编辑任务",
-                            subtitle: "选日期时分和类型，保存在这部手机里")
-                TaplyCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        TextField("要做什么", text: $formTitle)
-                            .textFieldStyle(.roundedBorder)
-                        Picker("分类", selection: $formCategory) {
-                            ForEach(categories, id: \.self) { Text($0).tag($0) }
-                        }
-                        Picker("类型", selection: $formMode) {
-                            ForEach(modes, id: \.self) { Text($0).tag($0) }
-                        }
-                        Toggle("设定日期和时分", isOn: $formHasDate)
-                        if formHasDate {
-                            DatePicker("到点时间", selection: $formDate,
-                                       displayedComponents: [.date, .hourAndMinute])
-                                .environment(\.locale, Locale(identifier: "zh_CN"))
-                        }
-                        Text(formMode == "到点请 Muse 操作"
-                             ? "到点先弹通知；锁屏后台不能自动点，解锁确认后 Muse 再操作。"
-                             : "到点弹本地通知提醒你。")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 14)
+                HStack {
+                    Text("Taply").font(.headline).foregroundStyle(.blue)
+                    Spacer()
+                    Button("取消") { showForm = false }
                 }
-                TaplyBlackButton(title: editingIndex == nil ? "加到任务清单" : "保存修改") { save() }
+                Text(editingIndex == nil ? "交代一件事" : "编辑任务")
+                    .font(.system(size: 32, weight: .bold))
+                Text("任务名称").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField("要做什么", text: $formTitle)
+                    .padding(.horizontal, 16).frame(height: 52)
+                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
+                Text("时间").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TaplyCard {
+                    DatePicker("日期", selection: $formDate, displayedComponents: [.date])
+                        .environment(\.locale, Locale(identifier: "zh_CN"))
+                        .padding(.vertical, 10)
+                    Divider()
+                    DatePicker("", selection: $formDate, displayedComponents: [.hourAndMinute])
+                        .datePickerStyle(.wheel)
+                        .labelsHidden()
+                        .environment(\.locale, Locale(identifier: "zh_CN"))
+                        .frame(maxWidth: .infinity)
+                }
+                if formDate <= Date() {
+                    Text("这个时间已经过了，通知不会响，请选以后的时间。")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                }
+                Text("到点怎么办").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                modeCard("到点提醒我", "手机弹通知提醒你")
+                modeCard("到点请 Muse 操作", "到点先叫你确认，再动手")
+                Text("备注").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField("备注（可不填）", text: $formNote)
+                    .padding(.horizontal, 16).frame(height: 52)
+                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
+                Button { save() } label: {
+                    Text("保存").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 52)
+                        .background(Color.blue, in: Capsule())
+                }
+                if let index = editingIndex {
+                    Button {
+                        remove(at: index)
+                        showForm = false
+                    } label: {
+                        Text("删除任务").font(.body.weight(.semibold))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).frame(height: 52)
+                            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                }
             }
         }
     }
 
+    private func modeCard(_ mode: String, _ subtitle: String) -> some View {
+        Button { formMode = mode } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(mode).font(.body.weight(.semibold))
+                    .foregroundStyle(formMode == mode ? Color.blue : Color.primary)
+                Text(subtitle).font(.footnote)
+                    .foregroundStyle(formMode == mode ? Color.blue : Color.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(formMode == mode ? Color.blue.opacity(0.12) : Color(.systemBackground),
+                        in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .stroke(formMode == mode ? Color.blue : Color.clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func migrateAndSeed() {
         // Old 4-field lines -> 6-field with id and empty date.
-        let lines = stored.split(separator: "
-").map(String.init)
+        let lines = stored.split(separator: "\n").map(String.init)
         var changed = false
         let migrated = lines.map { line -> String in
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             if parts.count == 4 {
                 changed = true
                 let mode = parts[3].contains("操作") ? "到点请 Muse 操作" : "到点提醒我"
-                return [UUID().uuidString, parts[0], parts[1], parts[2], mode, ""]
+                return [UUID().uuidString, parts[0], parts[1], parts[2], mode, "", ""]
                     .joined(separator: "|")
+            }
+            if parts.count == 6 {
+                changed = true
+                return (parts + [""]).joined(separator: "|")
             }
             return line
         }
-        if changed { stored = migrated.joined(separator: "
-") }
+        if changed { stored = migrated.joined(separator: "\n") }
         if !seeded {
             if stored.isEmpty {
                 stored = presetLines.map { UUID().uuidString + "|" + $0 }
-                    .joined(separator: "
-")
+                    .joined(separator: "\n")
             }
             seeded = true
         }
@@ -652,10 +710,11 @@ private struct TaplyTasksPage: View {
         let item = items[index]
         editingIndex = index
         formTitle = item[1]; formCategory = item[2]; formMode = item[4]
+        formNote = item[6]
         if let date = ISO8601DateFormatter().date(from: item[5]) {
-            formHasDate = true; formDate = date
+            formDate = date
         } else {
-            formHasDate = true; formDate = Date().addingTimeInterval(3600)
+            formDate = Date().addingTimeInterval(3600)
         }
         showForm = true
     }
@@ -665,26 +724,23 @@ private struct TaplyTasksPage: View {
         guard !title.isEmpty else { return }
         let clean = { (v: String) in
             v.replacingOccurrences(of: "|", with: "／")
-             .replacingOccurrences(of: "
-", with: " ")
+             .replacingOccurrences(of: "\n", with: " ")
         }
-        let iso = formHasDate ? ISO8601DateFormatter().string(from: formDate) : ""
-        let whenText = formHasDate ? dateText(iso) : "时间未定"
-        var lines = stored.split(separator: "
-").map(String.init)
+        let iso = ISO8601DateFormatter().string(from: formDate)
+        let whenText = dateText(iso)
+        var lines = stored.split(separator: "\n").map(String.init)
         let id: String
         if let index = editingIndex, lines.indices.contains(index) {
             id = items[index][0]
-            lines[index] = [id, clean(title), formCategory, whenText, formMode, iso]
+            lines[index] = [id, clean(title), formCategory, whenText, formMode, iso, clean(formNote)]
                 .joined(separator: "|")
         } else {
             id = UUID().uuidString
-            lines.append([id, clean(title), formCategory, whenText, formMode, iso]
+            lines.append([id, clean(title), formCategory, whenText, formMode, iso, clean(formNote)]
                 .joined(separator: "|"))
         }
-        stored = lines.joined(separator: "
-")
-        if formHasDate {
+        stored = lines.joined(separator: "\n")
+        if formDate > Date() {
             TaplyTaskNotifications.schedule(id: id, title: title, mode: formMode, date: formDate)
         } else {
             TaplyTaskNotifications.cancel(id: id)
@@ -693,13 +749,11 @@ private struct TaplyTasksPage: View {
     }
 
     private func remove(at index: Int) {
-        var lines = stored.split(separator: "
-").map(String.init)
+        var lines = stored.split(separator: "\n").map(String.init)
         guard lines.indices.contains(index), items.indices.contains(index) else { return }
         TaplyTaskNotifications.cancel(id: items[index][0])
         lines.remove(at: index)
-        stored = lines.joined(separator: "
-")
+        stored = lines.joined(separator: "\n")
     }
 }
 
@@ -725,7 +779,7 @@ private struct TaplyConnectionPage: View {
                          trailingColor: model.relayStatus == .ready ? .green : .secondary) { openConnection() }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
-                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) { openConnection() }
             }
             TaplyBlackButton(title: "打开连接设置") { openConnection() }
@@ -813,7 +867,7 @@ private struct TaplyRecoveryPage: View {
                 }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
-                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) {
                     detail = TaplyDetail(title: "手机回环",
                         body: "回环通才能读屏和点按。没通时先按下面恢复三步做：会话关开、密码马上输、稳住网络。")
