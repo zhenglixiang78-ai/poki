@@ -196,6 +196,7 @@ extension View {
 // MARK: - Real status (AppModel)
 
 /// Chinese label + color for the relay, from AppModel.relayStatus.
+@MainActor
 private func taplyRelayLabel(_ model: AppModel) -> (String, Color) {
     if model.relayAddress == nil { return ("未设置", .orange) }
     if !model.relayEnabled { return ("已关闭", .secondary) }
@@ -208,6 +209,7 @@ private func taplyRelayLabel(_ model: AppModel) -> (String, Color) {
 }
 
 /// Chinese label + color for the loopback, from AppModel.loopback.state.
+@MainActor
 private func taplyLoopbackLabel(_ model: AppModel) -> (String, Color) {
     switch model.loopback.state {
     case .working: return ("已通", .green)
@@ -217,6 +219,7 @@ private func taplyLoopbackLabel(_ model: AppModel) -> (String, Color) {
     }
 }
 
+@MainActor
 private func taplyRelayHost(_ model: AppModel) -> String {
     model.relayAddress.map { $0.origin.host() ?? $0.origin.absoluteString } ?? "还没设置中继地址"
 }
