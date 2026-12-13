@@ -158,7 +158,7 @@ final class ActivityController {
     func start(deviceName: String, fromIntent: Bool = false) {
         // Taply: Live Activity hidden by default (silent mode).
         wanted = deviceName
-        return
+                guard UserDefaults.standard.object(forKey: "taplyCompletionPrompt") as? Bool ?? true else { return }
         guard activity == nil else { return }
         // Keep it wanted for the next foreground update, without asking ActivityKit to start from
         // the background. Direct callers and update-driven restarts share the same restriction.
