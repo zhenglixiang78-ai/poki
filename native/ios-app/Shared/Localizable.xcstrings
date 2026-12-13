@@ -17603,19 +17603,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hello, I’m Poki"
+            "value": "Hello, I’m Taply"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你好，我是 Poki"
+            "value": "你好，我是 Taply"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你好，我是 Poki"
+            "value": "你好，我是 Taply"
           }
         }
       }
@@ -30034,19 +30034,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poki %@ Is Here"
+            "value": "Taply %@ Is Here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poki %@ 来了"
+            "value": "Taply %@ 来了"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poki %@ 來了"
+            "value": "Taply %@ 來了"
           }
         }
       }
@@ -37710,13 +37710,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 Poki"
+            "value": "设置 Taply"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定 Poki"
+            "value": "設定 Taply"
           }
         }
       }
