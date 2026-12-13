@@ -156,7 +156,9 @@ final class ActivityController {
     /// from the background. The one exception is `fromIntent`: an intent iOS runs for the person
     /// (Talk Here, a LiveActivityIntent) may start it with Poki in the background.
     func start(deviceName: String, fromIntent: Bool = false) {
+        // Taply: Live Activity hidden by default (silent mode).
         wanted = deviceName
+        return
         guard activity == nil else { return }
         // Keep it wanted for the next foreground update, without asking ActivityKit to start from
         // the background. Direct callers and update-driven restarts share the same restriction.
