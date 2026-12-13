@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Taply UI v1 — design finalized 2026-12-13 (v13 set + approval v15 + history v14).
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
@@ -6,14 +7,17 @@ import SwiftUI
 // through the callbacks; this layer only presents status and preferences.
 // Siri fast lane (settings design taply-settings-siri-ui-v1, confirmed 2026-12-13):
 // simple tasks (call / message / alarm) go through the system front door in seconds,
-// complex tasks stay with Taply screen taps. The toggle + routing classifier below are
-// in; actually invoking Siri / Shortcuts / the on-device model from chat is NOT wired yet.
-// Completion watermark (confirmed 2026-12-13): after a task finishes, a translucent
-// floating watermark names what was completed (e.g. "已完成路线规划"), never blocks
-// touches, and fades by itself. The component + settings toggle + home preview below
-// are in; firing it from real automation-completion events is NOT wired yet, and an
-// in-app overlay only shows while Taply is foreground — showing it over other apps
-// needs the Live Activity path, which is a separate step.
+// complex tasks stay with Taply screen taps. TaplyFastLane below is the execution
+// layer: tel:/sms: URLs and named Shortcuts (shortcuts://run-shortcut). iOS gives no
+// API to speak to Siri for the user or to send a WeChat message, so those still need
+// a user-made Shortcut or screen taps; chat-side triggering is NOT wired yet.
+// Completion watermark (confirmed 2026-12-13, 30 s stay): after a task finishes, a
+// translucent floating watermark names what was completed (e.g. "已完成路线规划"),
+// never blocks touches, and fades by itself after 30 seconds. In-app overlay only
+// shows while Taply is foreground; over other apps the Live Activity path carries
+// the finished state (ActivityController foldAfter is already 30 s).
+// Real status: home/connection/recovery rows read AppModel (relayStatus, loopback,
+// relayAddress, sessionOn, runner) from the environment — no placeholder text.
 
 struct TaplyTabView: View {
     var openConnection: () -> Void
@@ -157,7 +161,7 @@ private struct TaplyCompletionWatermarkModifier: ViewModifier {
     @Binding var isPresented: Bool
     let title: String
     var detail: String? = nil
-    var seconds: Double = 3.5
+    var seconds: Double = 30
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
@@ -182,15 +186,139 @@ extension View {
     /// Show the translucent completion watermark over this view; it names the
     /// finished item, ignores all touches, and disappears on its own.
     func taplyCompletionWatermark(isPresented: Binding<Bool>, title: String,
-                                  detail: String? = nil, seconds: Double = 3.5) -> some View {
+                                  detail: String? = nil, seconds: Double = 30) -> some View {
         modifier(TaplyCompletionWatermarkModifier(
             isPresented: isPresented, title: title, detail: detail, seconds: seconds))
+    }
+}
+
+
+// MARK: - Real status (AppModel)
+
+/// Chinese label + color for the relay, from AppModel.relayStatus.
+private func taplyRelayLabel(_ model: AppModel) -> (String, Color) {
+    if model.relayAddress == nil { return ("未设置", .orange) }
+    if !model.relayEnabled { return ("已关闭", .secondary) }
+    switch model.relayStatus {
+    case .ready: return ("在线", .green)
+    case .connecting: return ("连接中", .orange)
+    case .off: return ("未连接", .secondary)
+    case .offline: return ("离线", .red)
+    }
+}
+
+/// Chinese label + color for the loopback, from AppModel.loopback.state.
+private func taplyLoopbackLabel(_ model: AppModel) -> (String, Color) {
+    switch model.loopback.state {
+    case .working: return ("已通", .green)
+    case .checking: return ("检查中", .orange)
+    case .noAnswer: return ("无响应", .red)
+    case .off: return ("未开", .secondary)
+    }
+}
+
+private func taplyRelayHost(_ model: AppModel) -> String {
+    model.relayAddress.map { $0.origin.host() ?? $0.origin.absoluteString } ?? "还没设置中继地址"
+}
+
+// MARK: - Siri fast-lane execution
+//
+// What iOS actually allows an app to execute through the system front door:
+// - tel://<number> opens the dialer with the number filled (user taps call, or
+//   the system prompts); there is no silent-dial API for third-party apps.
+// - sms:<number>&body=<text> opens Messages prefilled; sending stays manual.
+// - shortcuts://run-shortcut?name=<name> runs a Shortcut the user already made
+//   (e.g. "打电话给黄英" built from the Call action — that one dials in seconds,
+//   same channel Siri uses). Taply cannot create the Shortcut for the user.
+// There is no API to talk to Siri on the user's behalf, and WeChat exposes no
+// send action to Shortcuts, so WeChat messages stay on the screen-tap lane.
+
+enum TaplyFastLane {
+    /// Open a URL through the system; returns false when nothing can handle it.
+    @MainActor
+    @discardableResult
+    static func open(_ url: URL) -> Bool {
+        guard UIApplication.shared.canOpenURL(url) else { return false }
+        UIApplication.shared.open(url)
+        return true
+    }
+
+    /// Dial through the system dialer. Digits and + only; anything else is refused
+    /// rather than guessed (a name alone cannot dial — use a named Shortcut).
+    @MainActor
+    @discardableResult
+    static func call(number: String) -> Bool {
+        let cleaned = number.filter { $0.isNumber || $0 == "+" }
+        guard cleaned.count >= 3, let url = URL(string: "tel://\(cleaned)") else { return false }
+        return open(url)
+    }
+
+    /// Open Messages prefilled. Sending is always the user's tap.
+    @MainActor
+    @discardableResult
+    static func message(number: String, body: String) -> Bool {
+        let cleaned = number.filter { $0.isNumber || $0 == "+" }
+        guard cleaned.count >= 3 else { return false }
+        var parts = URLComponents()
+        parts.scheme = "sms"
+        parts.path = cleaned
+        if !body.isEmpty { parts.queryItems = [URLQueryItem(name: "body", value: body)] }
+        guard let url = parts.url else { return false }
+        return open(url)
+    }
+
+    /// Run a Shortcut the user already created, by its exact name.
+    @MainActor
+    @discardableResult
+    static func runShortcut(named name: String) -> Bool {
+        var parts = URLComponents()
+        parts.scheme = "shortcuts"
+        parts.host = "run-shortcut"
+        parts.queryItems = [URLQueryItem(name: "name", value: name)]
+        guard let url = parts.url else { return false }
+        return open(url)
+    }
+
+    /// Route one request: .siri tries the front door, .taply is left to the
+    /// screen-tap automation (returns false = "not handled here").
+    /// A bare name with no number falls back to a Shortcut named 打电话给<name>.
+    @MainActor
+    @discardableResult
+    static func execute(_ text: String, siriFastLaneEnabled: Bool) -> Bool {
+        guard TaplyTaskRouter.route(for: text, siriFastLaneEnabled: siriFastLaneEnabled) == .siri
+        else { return false }
+        let digits = text.filter { $0.isNumber }
+        if text.contains("打电话") || text.contains("拨打") || text.contains("呼叫") {
+            if digits.count >= 3 { return call(number: digits) }
+            if let name = taplyNameAfterCallVerb(text) {
+                return runShortcut(named: "打电话给\(name)")
+            }
+            return false
+        }
+        if text.contains("发短信") || text.contains("发消息") {
+            return digits.count >= 3 ? message(number: digits, body: "") : false
+        }
+        // 闹钟/提醒/天气 have no URL front door; a same-named Shortcut is the path.
+        return runShortcut(named: text)
+    }
+
+    private static func taplyNameAfterCallVerb(_ text: String) -> String? {
+        for verb in ["打电话给", "拨打给", "呼叫", "打给"] {
+            if let range = text.range(of: verb) {
+                let rest = text[range.upperBound...]
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let name = String(rest.prefix(while: { !$0.isWhitespace && $0 != "，" && $0 != "。" }))
+                if !name.isEmpty { return name }
+            }
+        }
+        return nil
     }
 }
 
 // MARK: - Home
 
 private struct TaplyHomePage: View {
+    @Environment(AppModel.self) private var model
     var openConnection: () -> Void
     @AppStorage("taplySilentMode") private var silent = true
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
@@ -201,11 +329,15 @@ private struct TaplyHomePage: View {
         TaplyPage {
             TaplyHeader(title: "主页", subtitle: "Muse 直接控制，手机只是执行器")
             TaplyCard {
+                let relay = taplyRelayLabel(model)
+                let loop = taplyLoopbackLabel(model)
                 TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
-                         subtitle: "中继在线不等于回环通", trailing: "在线", trailingColor: .green)
+                         subtitle: taplyRelayHost(model),
+                         trailing: relay.0, trailingColor: relay.1)
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
-                         subtitle: "自动化通道", trailing: "已通", trailingColor: .green)
+                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         trailing: loop.0, trailingColor: loop.1)
             }
             TaplyCard {
                 TaplyRow(icon: silent ? "moon.fill" : "eye.fill", color: .indigo,
@@ -285,22 +417,26 @@ private struct TaplyModePage: View {
 // MARK: - Connection
 
 private struct TaplyConnectionPage: View {
+    @Environment(AppModel.self) private var model
     var openConnection: () -> Void
     var body: some View {
         TaplyPage {
             TaplyHeader(title: "连接配对", subtitle: "每人部署自己的中继，数据不过他人手")
             TaplyCard {
+                let relay = taplyRelayLabel(model)
+                let loop = taplyLoopbackLabel(model)
                 TaplyRow(icon: "wifi", color: .blue, title: "远程连接服务",
-                         subtitle: "musehand-relay.onrender.com",
-                         trailing: "在线", trailingColor: .green)
+                         subtitle: taplyRelayHost(model),
+                         trailing: relay.0, trailingColor: relay.1)
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "sparkles", color: .purple, title: "Muse",
                          subtitle: "主智能体 · 可操作手机",
-                         trailing: "已连接", trailingColor: .green)
+                         trailing: model.relayStatus == .ready ? "已连接" : "未连接",
+                         trailingColor: model.relayStatus == .ready ? .green : .secondary)
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "key.fill", color: .orange, title: "配对密钥",
-                         subtitle: "暴露过请撤销重新配对",
-                         trailing: "已保存", trailingColor: .blue)
+                TaplyRow(icon: "iphone", color: .green, title: "手机回环",
+                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         trailing: loop.0, trailingColor: loop.1)
             }
             TaplyBlackButton(title: "打开连接设置") { openConnection() }
             TaplyCard {
@@ -356,15 +492,20 @@ private struct TaplyHistoryPage: View {
 // MARK: - Recovery
 
 private struct TaplyRecoveryPage: View {
+    @Environment(AppModel.self) private var model
     var body: some View {
         TaplyPage {
             TaplyHeader(title: "断线恢复", subtitle: "远程在线，不等于回环通")
             TaplyCard {
+                let relay = taplyRelayLabel(model)
+                let loop = taplyLoopbackLabel(model)
                 TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
-                         trailing: "在线", trailingColor: .green)
+                         subtitle: taplyRelayHost(model),
+                         trailing: relay.0, trailingColor: relay.1)
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
-                         trailing: "看状态", trailingColor: .orange)
+                         subtitle: model.sessionOn ? "自动化会话开着" : "自动化会话没开",
+                         trailing: loop.0, trailingColor: loop.1)
             }
             Text("恢复三步").font(.headline)
             TaplyCard {
@@ -399,9 +540,8 @@ private struct TaplyRecoveryPage: View {
 
 // MARK: - Siri fast-lane routing
 //
-// Decision only: which lane a request should take. Execution is not wired yet —
-// the agent layer still has to call Siri / Shortcuts (or the on-device model for
-// understanding) for .siri, and the existing screen-tap automation for .taply.
+// Which lane a request should take. .siri executes through TaplyFastLane above
+// (tel:/sms:/named Shortcuts); .taply stays with the screen-tap automation.
 // Payment / send always stay behind the approval gate in both lanes.
 
 enum TaplyRoute {
@@ -464,12 +604,19 @@ private struct TaplySettingsPage: View {
                 .foregroundStyle(.secondary)
             TaplyCard {
                 TaplyRow(icon: "phone.fill", color: .green, title: "打电话",
+                         subtitle: "走快捷指令「打电话给黄英」",
                          trailing: "几秒", trailingColor: .green)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if siriFastLane { TaplyFastLane.runShortcut(named: "打电话给黄英") }
+                    }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "message.fill", color: .green, title: "发消息",
+                         subtitle: "系统短信正门，发送你自己点",
                          trailing: "几秒", trailingColor: .green)
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "alarm.fill", color: .orange, title: "闹钟和提醒",
+                         subtitle: "走同名快捷指令",
                          trailing: "几秒", trailingColor: .green)
             }
             Text("复杂事 · 走 Taply").font(.subheadline.weight(.semibold))
