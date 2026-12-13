@@ -256,7 +256,7 @@ private struct TaplyDetailSheet: View {
     }
 }
 
-extension View {
+fileprivate extension View {
     func taplyDetailSheet(item: Binding<TaplyDetail?>) -> some View {
         sheet(item: item) { TaplyDetailSheet(detail: $0) }
     }
