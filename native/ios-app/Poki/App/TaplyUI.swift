@@ -8,6 +8,12 @@ import SwiftUI
 // simple tasks (call / message / alarm) go through the system front door in seconds,
 // complex tasks stay with Taply screen taps. The toggle + routing classifier below are
 // in; actually invoking Siri / Shortcuts / the on-device model from chat is NOT wired yet.
+// Completion watermark (confirmed 2026-12-13): after a task finishes, a translucent
+// floating watermark names what was completed (e.g. "已完成路线规划"), never blocks
+// touches, and fades by itself. The component + settings toggle + home preview below
+// are in; firing it from real automation-completion events is NOT wired yet, and an
+// in-app overlay only shows while Taply is foreground — showing it over other apps
+// needs the Live Activity path, which is a separate step.
 
 struct TaplyTabView: View {
     var openConnection: () -> Void
@@ -111,13 +117,86 @@ private struct TaplyBlackButton: View {
     }
 }
 
+// MARK: - Completion watermark
+//
+// Translucent floating watermark shown when an operation completes. The text
+// names the finished item, e.g. title "已完成路线规划", detail "点「开始导航」出发".
+// allowsHitTesting(false) everywhere: it never blocks taps underneath, and the
+// modifier fades it out by itself after a few seconds.
+
+struct TaplyCompletionWatermark: View {
+    let title: String
+    var detail: String? = nil
+    var icon: String = "checkmark.circle.fill"
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(.white)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18)
+            .strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .padding(.horizontal, 20)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(detail.map { "\(title)，\($0)" } ?? title)
+    }
+}
+
+private struct TaplyCompletionWatermarkModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: String
+    var detail: String? = nil
+    var seconds: Double = 3.5
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if isPresented {
+                    TaplyCompletionWatermark(title: title, detail: detail)
+                        .padding(.top, 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: isPresented)
+            .task(id: isPresented) {
+                guard isPresented else { return }
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                isPresented = false
+            }
+    }
+}
+
+extension View {
+    /// Show the translucent completion watermark over this view; it names the
+    /// finished item, ignores all touches, and disappears on its own.
+    func taplyCompletionWatermark(isPresented: Binding<Bool>, title: String,
+                                  detail: String? = nil, seconds: Double = 3.5) -> some View {
+        modifier(TaplyCompletionWatermarkModifier(
+            isPresented: isPresented, title: title, detail: detail, seconds: seconds))
+    }
+}
+
 // MARK: - Home
 
 private struct TaplyHomePage: View {
     var openConnection: () -> Void
     @AppStorage("taplySilentMode") private var silent = true
+    @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showMode = false
     @State private var showRecovery = false
+    @State private var showWatermarkPreview = false
     var body: some View {
         TaplyPage {
             TaplyHeader(title: "主页", subtitle: "Muse 直接控制，手机只是执行器")
@@ -138,6 +217,13 @@ private struct TaplyHomePage: View {
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "shield.fill", color: .green, title: "批准闸门",
                          subtitle: "发送和付款先经你批准", trailing: "开", trailingColor: .green)
+                Divider().padding(.leading, 42)
+                TaplyRow(icon: "checkmark.circle.fill", color: .teal, title: "完成提示",
+                         subtitle: "半透明水印，不挡操作，写明已完成什么",
+                         trailing: completionPrompt ? "预览" : "已关",
+                         trailingColor: completionPrompt ? .blue : .secondary)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if completionPrompt { showWatermarkPreview = true } }
             }
             TaplyBlackButton(title: "连接与配对") { openConnection() }
             Button { showRecovery = true } label: {
@@ -151,6 +237,9 @@ private struct TaplyHomePage: View {
         }
         .sheet(isPresented: $showMode) { TaplyModePage() }
         .sheet(isPresented: $showRecovery) { TaplyRecoveryPage() }
+        .taplyCompletionWatermark(isPresented: $showWatermarkPreview,
+                                  title: "已完成路线规划",
+                                  detail: "点「开始导航」出发")
     }
 }
 
@@ -347,6 +436,7 @@ private struct TaplySettingsPage: View {
     var openSettings: () -> Void
     @AppStorage("taplySilentMode") private var silent = true
     @AppStorage("taplySiriFastLane") private var siriFastLane = true
+    @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showPreferred = false
     var body: some View {
         TaplyPage {
@@ -424,6 +514,21 @@ private struct TaplySettingsPage: View {
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "bell.fill", color: .red, title: "签名到期提醒",
                          subtitle: "7 天续签，提前提醒", trailing: "开", trailingColor: .green)
+                Divider().padding(.leading, 42)
+                HStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 30, height: 30)
+                        .background(Color.teal.gradient, in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("完成提示").font(.body)
+                        Text("半透明水印，如「已完成路线规划」，不挡操作")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $completionPrompt).labelsHidden()
+                }
+                .padding(.vertical, 10)
             }
             TaplyBlackButton(title: "高级设置") { openSettings() }
             Text("没装或打不开，先问你，不默默换别的")
