@@ -144,10 +144,10 @@ struct RootView: View {
     /// The right-hand column when both columns fit.
     @State private var wide: HomeRoute = .chat
     @State private var threadsOpen = false
-    @State private var detailsOpen = false
+    @State private var detailsOpen = true // Taply: land on status/settings, hide built-in agent entry
     @State private var signingInForVoice = false
     @State private var resumeVoiceAfterSignIn = false
-    @State private var detailsPath = NavigationPath()
+    @State private var detailsPath: NavigationPath = { var p = NavigationPath(); p.append(DetailsRoute.connection); return p }()
     @State private var searchNavigation = ConversationSearchNavigation()
     private var searchJump: ConversationSearchJump? { searchNavigation.pending }
     /// The welcome is up, over everything (`FirstRunGuide`): after a fresh install or a new version.
