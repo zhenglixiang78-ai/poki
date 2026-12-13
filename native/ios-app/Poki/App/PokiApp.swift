@@ -226,7 +226,7 @@ struct RootView: View {
         }
     }
 
-    private func chatPage(split: Bool) -> some View {
+    @ViewBuilder private func chatPage(split: Bool) -> some View {
         TaplyTabView(openConnection: { openDetails([DetailsRoute.connection]) },
                      openSettings: { openDetails() })
         // Original chat kept below, unreachable in Taply v1.
