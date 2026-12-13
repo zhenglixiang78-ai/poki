@@ -291,13 +291,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Poki 里回答"
+            "value" : "在 Taply 里回答"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Poki 裡回答"
+            "value" : "在 Taply 裡回答"
           }
         }
       }
@@ -411,19 +411,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki’s carrying on"
+            "value" : "Taply’s carrying on"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 接着办"
+            "value" : "Taply 接着办"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 接著辦"
+            "value" : "Taply 接著辦"
           }
         }
       }
@@ -560,19 +560,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki’s carrying on"
+            "value" : "Taply’s carrying on"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 接着办"
+            "value" : "Taply 接着办"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 接著辦"
+            "value" : "Taply 接著辦"
           }
         }
       }
@@ -1281,7 +1281,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Let Poki Stay On"
+            "value" : "Let Taply Stay On"
           }
         },
         "zh-Hant" : {
@@ -1532,19 +1532,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Privacy & Security, then Developer Mode and Pair with Poki."
+            "value" : "Open Privacy & Security, then Developer Mode and Pair with Taply."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开“隐私与安全性”，再打开“开发者模式”和“与 Poki 配对”。"
+            "value" : "打开“隐私与安全性”，再打开“开发者模式”和“与 Taply 配对”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開「隱私權與安全性」，接著開啟「開發者模式」和「與 Poki 配對」。"
+            "value" : "打開「隱私權與安全性」，接著開啟「開發者模式」和「與 Taply 配對」。"
           }
         }
       }
@@ -1555,19 +1555,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Poki"
+            "value" : "打开 Taply"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Poki"
+            "value" : "Open Taply"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Poki"
+            "value" : "開啟 Taply"
           }
         }
       }
@@ -1578,19 +1578,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Poki 处理"
+            "value" : "打开 Taply 处理"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Poki to fix it."
+            "value" : "Open Taply to fix it."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟 Poki 處理"
+            "value" : "開啟 Taply 處理"
           }
         }
       }
@@ -1607,7 +1607,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Setup in Poki to download the latest image."
+            "value" : "Open Setup in Taply to download the latest image."
           }
         },
         "zh-Hant" : {
@@ -2007,19 +2007,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 会自动重下"
+            "value" : "Taply 会自动重下"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki retries the download automatically."
+            "value" : "Taply retries the download automatically."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 會自動重下"
+            "value" : "Taply 會自動重下"
           }
         }
       }
@@ -2036,7 +2036,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki needs internet once after each restart, then retries automatically."
+            "value" : "Taply needs internet once after each restart, then retries automatically."
           }
         },
         "zh-Hant" : {
@@ -2236,7 +2236,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privacy & Security › Developer Mode › Pair with Poki."
+            "value" : "Privacy & Security › Developer Mode › Pair with Taply."
           }
         },
         "zh-Hant" : {
@@ -2700,19 +2700,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki skipped this step"
+            "value" : "Taply skipped this step"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 跳过了这一步"
+            "value" : "Taply 跳过了这一步"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 跳過了這一步"
+            "value" : "Taply 跳過了這一步"
           }
         }
       }
@@ -2740,19 +2740,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki stopped"
+            "value" : "Taply stopped"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 停下了"
+            "value" : "Taply 停下了"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 停下了"
+            "value" : "Taply 停下了"
           }
         }
       }
@@ -2848,13 +2848,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "说完后，再运行一次「随时 Poki」转成文字。"
+            "value" : "说完后，再运行一次「随时 Taply」转成文字。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "說完後，再執行一次「隨時 Poki」轉成文字。"
+            "value" : "說完後，再執行一次「隨時 Taply」轉成文字。"
           }
         }
       }
@@ -2865,13 +2865,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和 Poki 对话"
+            "value" : "和 Taply 对话"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和 Poki 對話"
+            "value" : "和 Taply 對話"
           }
         }
       }
@@ -2905,19 +2905,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点“与 Poki 配对”输配对码"
+            "value" : "点“与 Taply 配对”输配对码"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap Pair with Poki, then enter this code."
+            "value" : "Tap Pair with Taply, then enter this code."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點「與 Poki 配對」輸配對碼"
+            "value" : "點「與 Taply 配對」輸配對碼"
           }
         }
       }
@@ -3117,19 +3117,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return to Poki to continue."
+            "value" : "Return to Taply to continue."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "返回 Poki 继续。"
+            "value" : "返回 Taply 继续。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "返回 Poki 繼續。"
+            "value" : "返回 Taply 繼續。"
           }
         }
       }
@@ -3295,7 +3295,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter code in Settings › Pair with Poki"
+            "value" : "Enter code in Settings › Pair with Taply"
           }
         }
       }
@@ -3495,7 +3495,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the same signing tool and Apple Account as Poki."
+            "value" : "Use the same signing tool and Apple Account as Taply."
           }
         },
         "zh-Hant" : {
@@ -3751,7 +3751,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setting up Poki"
+            "value" : "Setting up Taply"
           }
         }
       }

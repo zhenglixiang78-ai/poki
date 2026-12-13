@@ -22,13 +22,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Poki 并开始说话。"
+            "value" : "打开 Taply 并开始说话。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Poki 並開始說話。"
+            "value" : "打開 Taply 並開始說話。"
           }
         }
       }
@@ -38,13 +38,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Poki 并开始说话。Poki 正在做任务时，显示这个任务，任务继续进行。"
+            "value" : "打开 Taply 并开始说话。Taply 正在做任务时，显示这个任务，任务继续进行。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Poki 並開始說話。Poki 正在做任務時，顯示這個任務，任務繼續進行。"
+            "value" : "打開 Taply 並開始說話。Taply 正在做任務時，顯示這個任務，任務繼續進行。"
           }
         }
       }
@@ -54,13 +54,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 没能开始这个任务，原因在聊天里。"
+            "value" : "Taply 没能开始这个任务，原因在聊天里。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 沒能開始這個任務，原因在聊天裡。"
+            "value" : "Taply 沒能開始這個任務，原因在聊天裡。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 还在忙，这个任务没有开始。这里是 Poki 正在做的事。"
+            "value" : "Taply 还在忙，这个任务没有开始。这里是 Taply 正在做的事。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 還在忙，這個任務沒有開始。這裡是 Poki 正在做的事。"
+            "value" : "Taply 還在忙，這個任務沒有開始。這裡是 Taply 正在做的事。"
           }
         }
       }
@@ -86,13 +86,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 正在忙，请等当前任务结束后再试。"
+            "value" : "Taply 正在忙，请等当前任务结束后再试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 正在忙，請等目前的任務結束後再試。"
+            "value" : "Taply 正在忙，請等目前的任務結束後再試。"
           }
         }
       }
@@ -102,13 +102,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先在 Poki 的设置里选择模型，再回到分屏重试。"
+            "value" : "请先在 Taply 的设置里选择模型，再回到分屏重试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先在 Poki 的設定裡選擇模型，再回到分割顯示重試。"
+            "value" : "請先在 Taply 的設定裡選擇模型，再回到分割顯示重試。"
           }
         }
       }
@@ -118,13 +118,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已开始这个任务。开启 Poki 后它才能操作手机。"
+            "value" : "Taply 已开始这个任务。开启 Taply 后它才能操作手机。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已開始這個任務。開啟 Poki 後它才能操作手機。"
+            "value" : "Taply 已開始這個任務。開啟 Taply 後它才能操作手機。"
           }
         }
       }
@@ -134,13 +134,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让 Poki 在这台 iPhone 上做一件事。Poki 是一个助手，会像你一样使用这台 iPhone 上的 App，替你点按和输入，做完后告诉你。"
+            "value" : "让 Taply 在这台 iPhone 上做一件事。Taply 是一个助手，会像你一样使用这台 iPhone 上的 App，替你点按和输入，做完后告诉你。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "讓 Poki 在這台 iPhone 上做一件事。Poki 是一個助理，會像你一樣使用這台 iPhone 上的 App，替你點按和輸入，做完後告訴你。"
+            "value" : "讓 Taply 在這台 iPhone 上做一件事。Taply 是一個助理，會像你一樣使用這台 iPhone 上的 App，替你點按和輸入，做完後告訴你。"
           }
         }
       }
@@ -150,13 +150,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 要做什么，用你自己的话说，带上你给出的每个细节，比如要用的 App、名字、时间和金额。"
+            "value" : "Taply 要做什么，用你自己的话说，带上你给出的每个细节，比如要用的 App、名字、时间和金额。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 要做什麼，用你自己的話說，帶上你給出的每個細節，比如要用的 App、名字、時間和金額。"
+            "value" : "Taply 要做什麼，用你自己的話說，帶上你給出的每個細節，比如要用的 App、名字、時間和金額。"
           }
         }
       }
@@ -166,13 +166,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "除非你要求分屏，否则保持关闭。打开时，Poki 在并排打开的两个 App 里工作。"
+            "value" : "除非你要求分屏，否则保持关闭。打开时，Taply 在并排打开的两个 App 里工作。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "除非你要求分割畫面，否則保持關閉。打開時，Poki 在並排打開的兩個 App 裡工作。"
+            "value" : "除非你要求分割畫面，否則保持關閉。打開時，Taply 在並排打開的兩個 App 裡工作。"
           }
         }
       }
@@ -182,13 +182,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 还没准备好，请稍后再试。"
+            "value" : "Taply 还没准备好，请稍后再试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 還沒準備好，請稍後再試。"
+            "value" : "Taply 還沒準備好，請稍後再試。"
           }
         }
       }
@@ -198,13 +198,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按住操作按钮，不离开当前 App 就能和 Poki 说话，再按住一次就结束。想打开 Poki 在里面说话，选「控制」，再选「和 Poki 说话」。想输入任务，选「快捷指令」，再选「发送任务」。控制中心和锁定屏幕也可以放「和 Poki 说话」。"
+            "value" : "按住操作按钮，不离开当前 App 就能和 Taply 说话，再按住一次就结束。想打开 Taply 在里面说话，选「控制」，再选「和 Taply 说话」。想输入任务，选「快捷指令」，再选「发送任务」。控制中心和锁定屏幕也可以放「和 Taply 说话」。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按住動作按鈕，不離開目前的 App 就能和 Poki 說話，再按住一次就結束。想打開 Poki 在裡面說話，選「控制項目」，再選「和 Poki 說話」。想輸入任務，選「捷徑」，再選「傳送任務」。控制中心和鎖定畫面也可以放「和 Poki 說話」。"
+            "value" : "按住動作按鈕，不離開目前的 App 就能和 Taply 說話，再按住一次就結束。想打開 Taply 在裡面說話，選「控制項目」，再選「和 Taply 說話」。想輸入任務，選「捷徑」，再選「傳送任務」。控制中心和鎖定畫面也可以放「和 Taply 說話」。"
           }
         }
       }
@@ -214,13 +214,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把 ${task} 发给 Poki"
+            "value" : "把 ${task} 发给 Taply"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "把 ${task} 發給 Poki"
+            "value" : "把 ${task} 發給 Taply"
           }
         }
       }
@@ -246,13 +246,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先打开 Poki 并启用本机自动化，再将两个 App 摆成分屏，然后重新运行快捷指令。"
+            "value" : "先打开 Taply 并启用本机自动化，再将两个 App 摆成分屏，然后重新运行快捷指令。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先開啟 Poki 並啟用裝置上的自動化，再以分割顯示開啟兩個 App，然後重新執行捷徑。"
+            "value" : "先開啟 Taply 並啟用裝置上的自動化，再以分割顯示開啟兩個 App，然後重新執行捷徑。"
           }
         }
       }
@@ -278,13 +278,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "给 Poki 发任务"
+            "value" : "给 Taply 发任务"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "給 Poki 發任務"
+            "value" : "給 Taply 發任務"
           }
         }
       }
@@ -294,13 +294,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置 › 操作按钮 › 快捷指令 › 随时 Poki"
+            "value" : "设置 › 操作按钮 › 快捷指令 › 随时 Taply"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定 › 動作按鈕 › 捷徑 › 隨時 Poki"
+            "value" : "設定 › 動作按鈕 › 捷徑 › 隨時 Taply"
           }
         }
       }
@@ -310,13 +310,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和 Poki 说话"
+            "value" : "和 Taply 说话"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和 Poki 說話"
+            "value" : "和 Taply 說話"
           }
         }
       }
@@ -342,13 +342,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要 Poki 做什么？"
+            "value" : "要 Taply 做什么？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要 Poki 做什麼？"
+            "value" : "要 Taply 做什麼？"
           }
         }
       }
@@ -358,13 +358,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随时 Poki"
+            "value" : "随时 Taply"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隨時 Poki"
+            "value" : "隨時 Taply"
           }
         }
       }
@@ -374,13 +374,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不离开当前 App，直接和 Poki 说话。Poki 能看到这个 App，也能在里面操作。再运行一次可结束对话；若语音没连上或接通后断线且仍有未确认录音，再运行一次会把它转成文字发出。"
+            "value" : "不离开当前 App，直接和 Taply 说话。Taply 能看到这个 App，也能在里面操作。再运行一次可结束对话；若语音没连上或接通后断线且仍有未确认录音，再运行一次会把它转成文字发出。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不離開目前的 App，直接和 Poki 說話。Poki 能看到這個 App，也能在裡面操作。再執行一次可結束對話；若語音沒連上或接通後斷線且仍有未確認錄音，再執行一次會把它轉成文字送出。"
+            "value" : "不離開目前的 App，直接和 Taply 說話。Taply 能看到這個 App，也能在裡面操作。再執行一次可結束對話；若語音沒連上或接通後斷線且仍有未確認錄音，再執行一次會把它轉成文字送出。"
           }
         }
       }
@@ -390,13 +390,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 没能在锁定屏幕上显示对话，所以打开 Poki 来说话。"
+            "value" : "Taply 没能在锁定屏幕上显示对话，所以打开 Taply 来说话。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 沒能在鎖定畫面上顯示對話，所以打開 Poki 來說話。"
+            "value" : "Taply 沒能在鎖定畫面上顯示對話，所以打開 Taply 來說話。"
           }
         }
       }
@@ -406,13 +406,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先完成 Poki 的设置。"
+            "value" : "请先完成 Taply 的设置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先完成 Poki 的設定。"
+            "value" : "請先完成 Taply 的設定。"
           }
         }
       }
@@ -422,13 +422,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先设置 Poki 的语音。"
+            "value" : "请先设置 Taply 的语音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先設定 Poki 的語音。"
+            "value" : "請先設定 Taply 的語音。"
           }
         }
       }
@@ -438,13 +438,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 正在做任务，这是它在做的事。"
+            "value" : "Taply 正在做任务，这是它在做的事。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 正在做任務，這是它在做的事。"
+            "value" : "Taply 正在做任務，這是它在做的事。"
           }
         }
       }
@@ -486,13 +486,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Poki 授权本机听写，以便语音接不通时把录音转成文字。"
+            "value" : "打开 Taply 授权本机听写，以便语音接不通时把录音转成文字。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Poki 授權本機聽寫，以便語音接不通時把錄音轉成文字。"
+            "value" : "打開 Taply 授權本機聽寫，以便語音接不通時把錄音轉成文字。"
           }
         }
       }
@@ -518,13 +518,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已开始处理后连接断开，未重复发送前半句。请确认后半句是否已收到。"
+            "value" : "Taply 已开始处理后连接断开，未重复发送前半句。请确认后半句是否已收到。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已開始處理後連線中斷，未重複送出前半句。請確認後半句是否已收到。"
+            "value" : "Taply 已開始處理後連線中斷，未重複送出前半句。請確認後半句是否已收到。"
           }
         }
       }
@@ -534,13 +534,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已开始处理后连接断开，仅将确定未送出的尾段转成文字发送。请确认刚才那部分是否已执行，避免重复操作。"
+            "value" : "Taply 已开始处理后连接断开，仅将确定未送出的尾段转成文字发送。请确认刚才那部分是否已执行，避免重复操作。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 已開始處理後連線中斷，僅將確定未送出的尾段轉成文字送出。請確認剛才那部分是否已執行，避免重複操作。"
+            "value" : "Taply 已開始處理後連線中斷，僅將確定未送出的尾段轉成文字送出。請確認剛才那部分是否已執行，避免重複操作。"
           }
         }
       }
@@ -550,13 +550,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 没能在后台获取到麦克风，所以打开 Poki 来说话。"
+            "value" : "Taply 没能在后台获取到麦克风，所以打开 Taply 来说话。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 沒能在背景取得麥克風，所以打開 Poki 來說話。"
+            "value" : "Taply 沒能在背景取得麥克風，所以打開 Taply 來說話。"
           }
         }
       }
@@ -566,13 +566,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 没能在后台获取到麦克风，请打开 Poki 来说话。"
+            "value" : "Taply 没能在后台获取到麦克风，请打开 Taply 来说话。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 沒能在背景取得麥克風，請打開 Poki 來說話。"
+            "value" : "Taply 沒能在背景取得麥克風，請打開 Taply 來說話。"
           }
         }
       }
@@ -582,13 +582,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先允许 Poki 使用麦克风。"
+            "value" : "请先允许 Taply 使用麦克风。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先允許 Poki 使用麥克風。"
+            "value" : "請先允許 Taply 使用麥克風。"
           }
         }
       }
@@ -598,13 +598,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新连接 Poki"
+            "value" : "重新连接 Taply"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新連接 Poki"
+            "value" : "重新連接 Taply"
           }
         }
       }
@@ -614,19 +614,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki opens its connection to this iPhone again and says whether it worked. The Poki Loopback shortcut uses it to repair the loopback."
+            "value" : "Taply opens its connection to this iPhone again and says whether it worked. The Poki Loopback shortcut uses it to repair the loopback."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 重新连接这台 iPhone 并告诉你是否成功。Poki Loopback 快捷指令用它来修复回环连接。"
+            "value" : "Taply 重新连接这台 iPhone 并告诉你是否成功。Poki Loopback 快捷指令用它来修复回环连接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 重新連線這台 iPhone 並告訴你是否成功。Poki Loopback 捷徑用它來修復回環連線。"
+            "value" : "Taply 重新連線這台 iPhone 並告訴你是否成功。Poki Loopback 捷徑用它來修復回環連線。"
           }
         }
       }
