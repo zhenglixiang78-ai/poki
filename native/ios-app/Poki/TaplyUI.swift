@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import PhotosUI
+import UniformTypeIdentifiers
 
 // Taply UI v1 — design finalized 2026-12-13 (v13 set + approval v15 + history v14).
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
@@ -409,9 +411,25 @@ private struct TaplyHomePage: View {
     @State private var showRecovery = false
     @State private var showWatermarkPreview = false
     @State private var detail: TaplyDetail? = nil
+    @State private var showCommand = false
     var body: some View {
         TaplyPage {
             TaplyHeader(title: "主页", subtitle: "Muse 直接控制，手机只是执行器")
+            Button { showCommand = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "mic.fill").font(.title3.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("说一句话").font(.headline)
+                        Text("交代 Muse 做事，指令保存在这里").font(.footnote).opacity(0.85)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18).frame(height: 68)
+                .background(Color.blue, in: RoundedRectangle(cornerRadius: 20))
+            }
+            .buttonStyle(.plain)
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
@@ -453,10 +471,215 @@ private struct TaplyHomePage: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .sheet(isPresented: $showRecovery) { TaplyRecoveryPage() }
+        .sheet(isPresented: $showCommand) { TaplyCommandPage() }
         .taplyDetailSheet(item: $detail)
         .taplyCompletionWatermark(isPresented: $showWatermarkPreview,
                                   title: "已完成路线规划",
                                   detail: "点「开始导航」出发")
+    }
+}
+
+
+// MARK: - Command page (say one sentence)
+//
+// Honest scope: commands typed here are saved on-device only. Execution still
+// happens through Muse in chat; other-app integration from this page is NOT
+// wired yet, and the page says so. Voice entry focuses the field so the user
+// can use the keyboard microphone for dictation.
+
+private struct TaplyCommandPage: View {
+    @AppStorage("taplyCommands") private var stored = ""
+    @State private var draft = ""
+    @State private var voiceHint = false
+    @State private var approvalDecision = ""
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var thumbnails: [UIImage] = []
+    @State private var videoCount = 0
+    @FocusState private var inputFocused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    private var commands: [String] {
+        stored.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        TaplyPage {
+            HStack {
+                Text("Taply").font(.headline).foregroundStyle(.blue)
+                Spacer()
+                Button("取消") { dismiss() }
+            }
+            Text("说一句话").font(.system(size: 32, weight: .bold))
+            Text("当前由 Muse 在聊天里执行；别的 App 接入还没接通，这里保存的指令不会自己跑。")
+                .font(.footnote).foregroundStyle(.secondary)
+            TaplyCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("想让 Muse 做什么", text: $draft, axis: .vertical)
+                        .lineLimit(2...4)
+                        .focused($inputFocused)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .background(Color(.systemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 14))
+                    HStack(spacing: 10) {
+                        PhotosPicker(selection: $pickerItems, maxSelectionCount: 9,
+                                     matching: .any(of: [.images, .videos])) {
+                            Image(systemName: "plus")
+                                .font(.body.weight(.semibold)).foregroundStyle(.blue)
+                                .frame(width: 44, height: 44)
+                                .background(Color.blue.opacity(0.12), in: Circle())
+                        }
+                        Text(pickerItems.isEmpty ? "加照片/视频，随指令一起发"
+                             : "已选 \(pickerItems.count) 个附件")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    if !thumbnails.isEmpty || videoCount > 0 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(Array(thumbnails.enumerated()), id: \.offset) { _, image in
+                                    Image(uiImage: image)
+                                        .resizable().scaledToFill()
+                                        .frame(width: 72, height: 72)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+                                ForEach(0..<videoCount, id: \.self) { _ in
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .fill(Color.black.opacity(0.8))
+                                            .frame(width: 72, height: 72)
+                                        Image(systemName: "play.fill")
+                                            .foregroundStyle(.white)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HStack(spacing: 12) {
+                        Button {
+                            inputFocused = true
+                            voiceHint = true
+                        } label: {
+                            Label("语音输入", systemImage: "mic.fill")
+                                .font(.body.weight(.semibold)).foregroundStyle(.blue)
+                                .frame(maxWidth: .infinity).frame(height: 48)
+                                .background(Color.blue.opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        Button { save() } label: {
+                            Text("保存指令").font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity).frame(height: 48)
+                                .background(Color.blue, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                    }
+                    if voiceHint {
+                        Text("键盘已打开，点键盘上的麦克风说话，就能转成文字填进来。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 14)
+            }
+            Text("批准卡样式").font(.headline)
+            TaplyCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .foregroundStyle(.blue)
+                        Text("发送/付款前先批准").font(.body.weight(.semibold))
+                    }
+                    Text("示例：美团下单停在付款页。没批准零执行，真实批准在聊天里点。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if approvalDecision.isEmpty {
+                        HStack(spacing: 12) {
+                            Button { approvalDecision = "已批准（示例）" } label: {
+                                Text("批准").font(.body.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity).frame(height: 44)
+                                    .background(Color.blue, in: Capsule())
+                            }
+                            Button { approvalDecision = "已拒绝（示例）" } label: {
+                                Text("拒绝").font(.body.weight(.semibold))
+                                    .foregroundStyle(.red)
+                                    .frame(maxWidth: .infinity).frame(height: 44)
+                                    .background(Color(.systemGroupedBackground), in: Capsule())
+                            }
+                        }
+                    } else {
+                        Text(approvalDecision).font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 14)
+            }
+            Text("已保存的指令").font(.headline)
+            if commands.isEmpty {
+                TaplyCard {
+                    Text("还没有指令。上面输入一句，点保存指令。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 14)
+                }
+            } else {
+                TaplyCard {
+                    ForEach(Array(commands.enumerated()), id: \.offset) { index, command in
+                        if index > 0 { Divider().padding(.leading, 8) }
+                        HStack(spacing: 12) {
+                            Text(command).font(.body)
+                            Spacer()
+                            Button { remove(at: index) } label: {
+                                Image(systemName: "trash").foregroundStyle(.red)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.vertical, 10)
+                        .contextMenu {
+                            Button(role: .destructive) { remove(at: index) } label: {
+                                Label("删除这条", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: pickerItems) { loadAttachments() }
+    }
+
+    private func loadAttachments() {
+        thumbnails = []
+        videoCount = 0
+        for item in pickerItems {
+            if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                videoCount += 1
+            } else {
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        await MainActor.run { thumbnails.append(image) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var clean = text.replacingOccurrences(of: "\n", with: " ")
+        if !pickerItems.isEmpty {
+            clean += " [附件 \(pickerItems.count) 个：照片 \(thumbnails.count) / 视频 \(videoCount)]"
+        }
+        stored = stored.isEmpty ? clean : clean + "\n" + stored
+        draft = ""
+        pickerItems = []
+        thumbnails = []
+        videoCount = 0
+    }
+
+    private func remove(at index: Int) {
+        var lines = commands
+        guard lines.indices.contains(index) else { return }
+        lines.remove(at: index)
+        stored = lines.joined(separator: "\n")
     }
 }
 
@@ -763,6 +986,7 @@ private struct TaplyConnectionPage: View {
     @Environment(AppModel.self) private var model
     var openConnection: () -> Void
     @State private var detail: TaplyDetail? = nil
+    @State private var showDeploy = false
     var body: some View {
         TaplyPage {
             TaplyHeader(title: "连接配对", subtitle: "每人部署自己的中继，数据不过他人手")
@@ -785,12 +1009,8 @@ private struct TaplyConnectionPage: View {
             TaplyBlackButton(title: "打开连接设置") { openConnection() }
             TaplyCard {
                 TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
-                         title: "一键部署中继",
-                         subtitle: "还没接通 · 现在要手动部署",
-                         trailing: "未接通", trailingColor: .orange) {
-                    detail = TaplyDetail(title: "一键部署中继",
-                        body: "一键部署还没接通。这一版中继是手动部署好的，地址填在连接设置里。给别人用时的一键部署以后再做，做好了这里会改成可点执行。")
-                }
+                         title: "部署自己的中继",
+                         subtitle: "半自动引导 · 需登录 Render 确认") { showDeploy = true }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "shield.fill", color: .green, title: "安全说明",
                          subtitle: "锁屏和付款须你确认") {
@@ -802,6 +1022,107 @@ private struct TaplyConnectionPage: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .taplyDetailSheet(item: $detail)
+        .sheet(isPresented: $showDeploy) {
+            TaplyDeployGuidePage(openConnection: openConnection)
+        }
+    }
+}
+
+// MARK: - Deploy guide (semi-automatic, one step per card)
+//
+// True one-click is impossible: deploying into the user's own Render account
+// needs the user to log in and confirm. This wizard teaches one step at a
+// time: where to tap, what they will see, next button, and what to do if stuck.
+
+private struct TaplyDeployGuidePage: View {
+    @Environment(AppModel.self) private var model
+    var openConnection: () -> Void
+    @State private var step = 1
+    @State private var pastedAddress = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        TaplyPage {
+            HStack {
+                Text("Taply").font(.headline).foregroundStyle(.blue)
+                Spacer()
+                Button("取消") { dismiss() }
+            }
+            Text("部署自己的中继").font(.system(size: 32, weight: .bold))
+            Text("第 \(step) / 4 步").font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if step == 1 {
+                stepCard(title: "打开 Render 部署页",
+                         body: "点下面按钮，会打开 Render 网站。你会看到登录页或控制台首页。\n\n卡住怎么办：打不开就检查网络，或在浏览器手动输入 render.com。",
+                         button: "打开 Render") {
+                    TaplyFastLane.open(URL(string: "https://dashboard.render.com/")!)
+                }
+            } else if step == 2 {
+                stepCard(title: "登录并确认创建",
+                         body: "在 Render 登录你自己的账号，点 New 新建 Web Service，选免费档，一路点确认创建。你会看到服务开始部署、状态变成 Live。\n\n卡住怎么办：登录和授权只能你本人点，我替不了；选错了可以删掉重建，不收费选免费档。",
+                         button: "打开 Render 控制台") {
+                    TaplyFastLane.open(URL(string: "https://dashboard.render.com/")!)
+                }
+            } else if step == 3 {
+                TaplyCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("复制配对地址填回").font(.headline)
+                        Text("部署好后 Render 会给你一个网址，复制它，点下面按钮打开连接设置，把网址填进去保存。\n\n卡住怎么办：找不到网址就回 Render 服务页顶部看，形如 xxx.onrender.com。")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        TextField("先把网址粘在这里备着", text: $pastedAddress)
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                    }
+                    .padding(.vertical, 14)
+                }
+                TaplyBlackButton(title: "打开连接设置填地址") { openConnection() }
+            } else {
+                TaplyCard {
+                    let relay = taplyRelayLabel(model)
+                    let loop = taplyLoopbackLabel(model)
+                    TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
+                             subtitle: taplyRelayHost(model),
+                             trailing: relay.0, trailingColor: relay.1) { openConnection() }
+                    Divider().padding(.leading, 42)
+                    TaplyRow(icon: "iphone", color: .green, title: "手机回环",
+                             subtitle: taplyLoopbackSubtitle(model),
+                             trailing: loop.0, trailingColor: loop.1) { openConnection() }
+                }
+                Text("两行都显示在线/已通就是接好了。没通怎么办：等一分钟让免费服务醒来，再回连接页看；还不行就核对填回的网址有没有抄错。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 12) {
+                if step > 1 {
+                    Button { step -= 1 } label: {
+                        Text("上一步").font(.body.weight(.semibold)).foregroundStyle(.blue)
+                            .frame(maxWidth: .infinity).frame(height: 50)
+                            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                }
+                Button {
+                    if step < 4 { step += 1 } else { dismiss() }
+                } label: {
+                    Text(step < 4 ? "做完了，下一步" : "完成")
+                        .font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 50)
+                        .background(Color.blue, in: Capsule())
+                }
+            }
+        }
+    }
+
+    private func stepCard(title: String, body: String, button: String,
+                          action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            TaplyCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(title).font(.headline)
+                    Text(body).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 14)
+            }
+            TaplyBlackButton(title: button, action: action)
+        }
     }
 }
 
