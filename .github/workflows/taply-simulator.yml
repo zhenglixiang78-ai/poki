@@ -1,0 +1,51 @@
+name: Taply simulator screenshots
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "native/ios-app/Poki/App/TaplyUI.swift"
+      - ".github/workflows/taply-simulator.yml"
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate Xcode project
+        run: |
+          find native/ios-app -maxdepth 4 \( -name "*.xcodeproj" -o -name "*.xcworkspace" \) -print
+          xcodebuild -version
+      - name: Build for iOS Simulator
+        run: |
+          set -euo pipefail
+          PROJECT=$(find native/ios-app -maxdepth 4 -name "*.xcodeproj" | head -1)
+          echo "project=$PROJECT"
+          xcodebuild -list -project "$PROJECT"
+          xcodebuild -project "$PROJECT" -scheme Poki \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Boot simulator, install, launch, screenshot
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/DerivedData" -path "*Debug-iphonesimulator/*.app" -maxdepth 6 | head -1)
+          echo "app=$APP"
+          test -n "$APP"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "bundle=$BUNDLE_ID"
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-Fa-f-]{36}")
+          echo "udid=$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 8
+          mkdir -p screenshots
+          xcrun simctl io "$UDID" screenshot screenshots/01-home.png
+          ls -la screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: taply-simulator-screenshots
+          path: screenshots
+          if-no-files-found: warn
