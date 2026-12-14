@@ -843,7 +843,7 @@ private enum TaplyTaskNotifications {
     static func schedule(id: String, title: String, mode: String, date: Date,
                          completion: ((Bool, String) -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
-        ApprovalNotice.registerActions() // foreground banner delegate
+        Task { @MainActor in ApprovalNotice.registerActions() } // foreground banner delegate
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             guard granted else {
                 DispatchQueue.main.async { completion?(false, "通知权限没开") }
