@@ -56,47 +56,72 @@ struct TaplyTabView: View {
 private struct TaplyHeader: View {
     let title: String
     let subtitle: String
+    var centeredMascot = false
     @AppStorage("taplyAppName") private var appName = "Taply"
     @AppStorage("taplyAvatarData") private var avatarData = ""
     @State private var showMascot = false
+
+    @ViewBuilder
+    private func mascotButton(size: CGFloat) -> some View {
+        Button { showMascot = true } label: {
+            ZStack {
+                Circle()
+                    .fill(Color.blue.gradient)
+                    .frame(width: size, height: size)
+                    .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
+                if let data = Data(base64Encoded: avatarData),
+                   let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(Circle())
+                } else {
+                    Image(systemName: "dog.fill")
+                        .font(.system(size: size * 0.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Image(systemName: "pawprint.fill")
+                        .font(.system(size: size * 0.21, weight: .bold))
+                        .foregroundStyle(.pink)
+                        .offset(x: size * 0.33, y: size * 0.33)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("改名字和头像")
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Circle().fill(Color.blue).frame(width: 8, height: 8)
-                    Text(appName).font(.headline).foregroundStyle(.blue)
-                }
-                Text(title).font(.system(size: 34, weight: .bold))
-                    .tracking(-0.5)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            // Dog mascot peeking beside the title, same on every page.
-            Button { showMascot = true } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.blue.gradient)
-                        .frame(width: 52, height: 52)
-                        .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
-                    if let data = Data(base64Encoded: avatarData),
-                       let image = UIImage(data: data) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: 52, height: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 16,
-                                                        style: .continuous))
-                    } else {
-                        Image(systemName: "dog.fill")
-                            .font(.system(size: 26, weight: .semibold))
-                            .foregroundStyle(.white)
-                        Image(systemName: "pawprint.fill")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.pink)
-                            .offset(x: 17, y: 17)
+        Group {
+            if centeredMascot {
+                // Home: dog centered at top per design, tap to rename/avatar.
+                VStack(spacing: 10) {
+                    mascotButton(size: 84)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.blue).frame(width: 8, height: 8)
+                            Text(appName).font(.headline).foregroundStyle(.blue)
+                        }
+                        Text(title).font(.system(size: 34, weight: .bold))
+                            .tracking(-0.5)
+                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.blue).frame(width: 8, height: 8)
+                            Text(appName).font(.headline).foregroundStyle(.blue)
+                        }
+                        Text(title).font(.system(size: 34, weight: .bold))
+                            .tracking(-0.5)
+                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    mascotButton(size: 52)
                 }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("改名字和头像")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
@@ -510,7 +535,7 @@ private struct TaplyHomePage: View {
     @AppStorage("taplyExecutor") private var executor = "当前模型"
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "主页", subtitle: "当前模型正在待命，随时叫我")
+            TaplyHeader(title: "主页", subtitle: "当前模型正在待命，随时叫我", centeredMascot: true)
             TaplyCard {
                 let connected = taplyRelayLabel(model).0 == "正常"
                     && taplyLoopbackLabel(model).0 == "正常"
