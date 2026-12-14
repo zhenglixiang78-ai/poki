@@ -8,7 +8,7 @@ import Security
 import Speech
 import AVFoundation
 
-// Taply UI v1 鈥?design finalized 2026-12-13 (v13 set + approval v15 + history v14).
+// Taply UI v1 — design finalized 2026-12-13 (v13 set + approval v15 + history v14).
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
 // SF Symbols icons. External connection / automation live in the original pages, reached
 // through the callbacks; this layer only presents status and preferences.
@@ -19,7 +19,7 @@ import AVFoundation
 // API to speak to Siri for the user or to send a WeChat message, so those still need
 // a user-made Shortcut or screen taps; chat-side triggering is NOT wired yet.
 // Completion watermark (confirmed 2026-12-13, 30 s stay): after a task finishes, a
-// translucent floating watermark names what was completed (e.g. "宸插畬鎴愯矾绾胯鍒?),
+// translucent floating watermark names what was completed (e.g. "已完成路线规划"),
 // never blocks touches, and fades by itself after 30 seconds. In-app overlay only
 // shows while Taply is foreground; over other apps the Live Activity path carries
 // the finished state (ActivityController foldAfter is already 30 s).
@@ -27,7 +27,7 @@ import AVFoundation
 // the Automation Running banner or background screen switches, so no silent
 // toggle is offered. Rules are fixed: user says start, approval gate, chat report.
 // Real status: home/connection/recovery rows read AppModel (relayStatus, loopback,
-// relayAddress, sessionOn, runner) from the environment 鈥?no placeholder text.
+// relayAddress, sessionOn, runner) from the environment — no placeholder text.
 // Life tasks page (user request 2026-12-13): a personal task summary the user can
 // add to (shift photo, novel updates, flight price checks, travel lists, chores).
 // Honest scope: local notifications ARE wired (date+time picker, two types:
@@ -40,13 +40,14 @@ struct TaplyTabView: View {
     @State private var tab = 0
     @State private var keyboardVisible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppModel.self) private var model
     // Clear the icon badge whenever Taply opens / returns to foreground,
     // so a delivered reminder's red dot never lingers after it's seen.
     private func clearBadge() {
         UNUserNotificationCenter.current().setBadgeCount(0)
     }
     // Custom tab bar instead of TabView (user 2026-12-14): slim bar pinned
-    // to the bottom, Apple-style 鈥?hairline on top, icons only, selected
+    // to the bottom, Apple-style — hairline on top, icons only, selected
     // is just a blue icon (no capsule). While the keyboard is up the bar
     // hides completely (user decision 2026-12-14: no floating capsule
     // above the keyboard); tapping blank / dragging / sending puts the
@@ -87,21 +88,65 @@ struct TaplyTabView: View {
 
             if !keyboardVisible {
                 HStack(spacing: 0) {
-                    tabButton(0, "message.fill", "鑱婂ぉ")
-                    tabButton(1, "list.bullet", "浠诲姟")
-                    tabButton(2, "gearshape", "璁剧疆")
+                    tabButton(0, "message.fill", "聊天")
+                    tabButton(1, "list.bullet", "任务")
+                    tabButton(2, "gearshape", "设置")
                 }
-                .padding(.horizontal, 8)
-                .background(Color(.systemBackground), in: Capsule())
-                .overlay(Capsule().stroke(Color.primary.opacity(0.08)))
-                .padding(.horizontal, 72)
-                .padding(.top, 4)
+                .padding(.horizontal, 24)
+                .background(Color(.systemBackground))
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
+                }
                 .padding(.bottom, 2)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .background(Color(.systemBackground))
         .tint(.blue)
+        // Pending approval card (2026-12-14): the engine's approval flow
+        // was never deleted, but its in-app card lived on the original
+        // chat page Taply replaced, so tapping the island landed here
+        // with nothing to approve and the step sat at 待批准. Surface
+        // AppModel.approvals directly: island / lock-screen tap opens
+        // Taply (widgetURL poki://activity) and this card is waiting.
+        .overlay(alignment: .bottom) {
+            if let approval = model.approvals.first {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("待批准").font(.headline)
+                    Text(approval.question).font(.subheadline.weight(.semibold))
+                    if !approval.summary.isEmpty {
+                        Text(approval.summary).font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 12) {
+                        Button("拒绝") {
+                            Task { await model.decide(ApprovalDecision(
+                                approvalID: approval.id, approved: false,
+                                waitForIslandCollapse: false)) }
+                        }
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                        Button("允许") {
+                            Task { await model.decide(ApprovalDecision(
+                                approvalID: approval.id, approved: true,
+                                waitForIslandCollapse: false)) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(16)
+                .background(Color(.systemBackground),
+                            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.primary.opacity(0.1)))
+                .shadow(color: .black.opacity(0.12), radius: 16, y: 4)
+                .padding(.horizontal, 16)
+                .padding(.bottom, keyboardVisible ? 12 : 64)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: model.approvals.first?.id)
         .animation(.easeInOut(duration: 0.25), value: keyboardVisible)
         .onReceive(NotificationCenter.default.publisher(
             for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -284,11 +329,11 @@ private struct TaplyMascotPage: View {
     var body: some View {
         TaplyPage {
             HStack {
-                Text("灏忕嫍").font(.headline).foregroundStyle(.blue)
+                Text("小狗").font(.headline).foregroundStyle(.blue)
                 Spacer()
-                Button("瀹屾垚") { dismiss() }
+                Button("完成") { dismiss() }
             }
-            Text("鏀瑰悕瀛楀拰澶村儚").font(.system(size: 32, weight: .bold))
+            Text("改名字和头像").font(.system(size: 32, weight: .bold))
             HStack {
                 Spacer()
                 if let data = Data(base64Encoded: avatarData),
@@ -302,19 +347,19 @@ private struct TaplyMascotPage: View {
             }
             TaplyCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("鍚嶅瓧").font(.body.weight(.semibold))
+                    Text("名字").font(.body.weight(.semibold))
                     TextField("Taply", text: $appName)
                         .textFieldStyle(.roundedBorder)
                     PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label("鎹㈠ご鍍忕収鐗?, systemImage: "photo.fill")
+                        Label("换头像照片", systemImage: "photo.fill")
                             .font(.body.weight(.semibold)).foregroundStyle(.white)
                             .frame(maxWidth: .infinity).frame(height: 50)
                             .background(Color.blue,
                                         in: RoundedRectangle(cornerRadius: 16))
                     }
-                    Button("鎭㈠灏忕嫍澶村儚") { avatarData = "" }
+                    Button("恢复小狗头像") { avatarData = "" }
                         .foregroundStyle(.red)
-                    Text("鍚嶅瓧鍜屽ご鍍忓彧鏀?App 閲屾樉绀猴紝妗岄潰鍥炬爣涓嶅彉銆?)
+                    Text("名字和头像只改 App 里显示，桌面图标不变。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 14)
@@ -438,7 +483,7 @@ private struct TaplyDetailSheet: View {
                 }
             }
             Button { dismiss() } label: {
-                Text("鐭ラ亾浜?).font(.body.weight(.semibold)).foregroundStyle(.blue)
+                Text("知道了").font(.body.weight(.semibold)).foregroundStyle(.blue)
                     .frame(maxWidth: .infinity).frame(height: 50)
                     .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
             }
@@ -480,7 +525,7 @@ private struct TaplyBlackButton: View {
 // MARK: - Completion watermark
 //
 // Translucent floating watermark shown when an operation completes. The text
-// names the finished item, e.g. title "宸插畬鎴愯矾绾胯鍒?, detail "鐐广€屽紑濮嬪鑸€嶅嚭鍙?.
+// names the finished item, e.g. title "已完成路线规划", detail "点「开始导航」出发".
 // allowsHitTesting(false) everywhere: it never blocks taps underneath, and the
 // modifier fades it out by itself after a few seconds.
 
@@ -509,7 +554,7 @@ struct TaplyCompletionWatermark: View {
         .padding(.horizontal, 20)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(detail.map { "\(title)锛孿($0)" } ?? title)
+        .accessibilityLabel(detail.map { "\(title)，\($0)" } ?? title)
     }
 }
 
@@ -554,13 +599,13 @@ extension View {
 /// Chinese label + color for the relay, from AppModel.relayStatus.
 @MainActor
 private func taplyRelayLabel(_ model: AppModel) -> (String, Color) {
-    if model.relayAddress == nil { return ("鏈缃?, .orange) }
-    if !model.relayEnabled { return ("宸插叧闂?, .secondary) }
+    if model.relayAddress == nil { return ("未设置", .orange) }
+    if !model.relayEnabled { return ("已关闭", .secondary) }
     switch model.relayStatus {
-    case .ready: return ("鍦ㄧ嚎", .green)
-    case .connecting: return ("杩炴帴涓?, .orange)
-    case .off: return ("鏈繛鎺?, .secondary)
-    case .offline: return ("绂荤嚎", .red)
+    case .ready: return ("在线", .green)
+    case .connecting: return ("连接中", .orange)
+    case .off: return ("未连接", .secondary)
+    case .offline: return ("离线", .red)
     }
 }
 
@@ -568,27 +613,27 @@ private func taplyRelayLabel(_ model: AppModel) -> (String, Color) {
 @MainActor
 private func taplyLoopbackLabel(_ model: AppModel) -> (String, Color) {
     switch model.loopback.state {
-    case .working: return ("宸查€?, .green)
-    case .checking: return ("妫€鏌ヤ腑", .orange)
-    case .noAnswer: return ("鏃犲搷搴?, .red)
-    case .off: return ("鏈紑", .secondary)
+    case .working: return ("已通", .green)
+    case .checking: return ("检查中", .orange)
+    case .noAnswer: return ("无响应", .red)
+    case .off: return ("未开", .secondary)
     }
 }
 
-/// Subtitle consistent with the loopback label: never "鏈紑" next to "浼氳瘽寮€鐫€".
+/// Subtitle consistent with the loopback label: never "未开" next to "会话开着".
 @MainActor
 private func taplyLoopbackSubtitle(_ model: AppModel) -> String {
     switch model.loopback.state {
-    case .working: return "鑷姩鍖栦細璇濆紑鐫€锛屽洖鐜€?
-    case .checking: return "姝ｅ湪妫€鏌ュ洖鐜?
-    case .noAnswer: return model.sessionOn ? "浼氳瘽寮€鐫€锛屼絾鍥炵幆鏃犲搷搴? : "鑷姩鍖栦細璇濇病寮€"
-    case .off: return "鑷姩鍖栦細璇濇病寮€"
+    case .working: return "自动化会话开着，回环通"
+    case .checking: return "正在检查回环"
+    case .noAnswer: return model.sessionOn ? "会话开着，但回环无响应" : "自动化会话没开"
+    case .off: return "自动化会话没开"
     }
 }
 
 @MainActor
 private func taplyRelayHost(_ model: AppModel) -> String {
-    model.relayAddress.map { $0.origin.host() ?? $0.origin.absoluteString } ?? "杩樻病璁剧疆涓户鍦板潃"
+    model.relayAddress.map { $0.origin.host() ?? $0.origin.absoluteString } ?? "还没设置中继地址"
 }
 
 // MARK: - Siri fast-lane execution
@@ -598,7 +643,7 @@ private func taplyRelayHost(_ model: AppModel) -> String {
 //   the system prompts); there is no silent-dial API for third-party apps.
 // - sms:<number>&body=<text> opens Messages prefilled; sending stays manual.
 // - shortcuts://run-shortcut?name=<name> runs a Shortcut the user already made
-//   (e.g. "鎵撶數璇濈粰榛勮嫳" built from the Call action 鈥?that one dials in seconds,
+//   (e.g. "打电话给黄英" built from the Call action — that one dials in seconds,
 //   same channel Siri uses). Taply cannot create the Shortcut for the user.
 // There is no API to talk to Siri on the user's behalf, and WeChat exposes no
 // send action to Shortcuts, so WeChat messages stay on the screen-tap lane.
@@ -614,7 +659,7 @@ enum TaplyFastLane {
     }
 
     /// Dial through the system dialer. Digits and + only; anything else is refused
-    /// rather than guessed (a name alone cannot dial 鈥?use a named Shortcut).
+    /// rather than guessed (a name alone cannot dial — use a named Shortcut).
     @MainActor
     @discardableResult
     static func call(number: String) -> Bool {
@@ -651,33 +696,33 @@ enum TaplyFastLane {
 
     /// Route one request: .siri tries the front door, .taply is left to the
     /// screen-tap automation (returns false = "not handled here").
-    /// A bare name with no number falls back to a Shortcut named 鎵撶數璇濈粰<name>.
+    /// A bare name with no number falls back to a Shortcut named 打电话给<name>.
     @MainActor
     @discardableResult
     static func execute(_ text: String, siriFastLaneEnabled: Bool) -> Bool {
         guard TaplyTaskRouter.route(for: text, siriFastLaneEnabled: siriFastLaneEnabled) == .siri
         else { return false }
         let digits = text.filter { $0.isNumber }
-        if text.contains("鎵撶數璇?) || text.contains("鎷ㄦ墦") || text.contains("鍛煎彨") {
+        if text.contains("打电话") || text.contains("拨打") || text.contains("呼叫") {
             if digits.count >= 3 { return call(number: digits) }
             if let name = taplyNameAfterCallVerb(text) {
-                return runShortcut(named: "鎵撶數璇濈粰\(name)")
+                return runShortcut(named: "打电话给\(name)")
             }
             return false
         }
-        if text.contains("鍙戠煭淇?) || text.contains("鍙戞秷鎭?) {
+        if text.contains("发短信") || text.contains("发消息") {
             return digits.count >= 3 ? message(number: digits, body: "") : false
         }
-        // 闂归挓/鎻愰啋/澶╂皵 have no URL front door; a same-named Shortcut is the path.
+        // 闹钟/提醒/天气 have no URL front door; a same-named Shortcut is the path.
         return runShortcut(named: text)
     }
 
     private static func taplyNameAfterCallVerb(_ text: String) -> String? {
-        for verb in ["鎵撶數璇濈粰", "鎷ㄦ墦缁?, "鍛煎彨", "鎵撶粰"] {
+        for verb in ["打电话给", "拨打给", "呼叫", "打给"] {
             if let range = text.range(of: verb) {
                 let rest = text[range.upperBound...]
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                let name = String(rest.prefix(while: { !$0.isWhitespace && $0 != "锛? && $0 != "銆? }))
+                let name = String(rest.prefix(while: { !$0.isWhitespace && $0 != "，" && $0 != "。" }))
                 if !name.isEmpty { return name }
             }
         }
@@ -742,17 +787,17 @@ private final class TaplyDictation: ObservableObject {
     private func start() async {
         status = ""
         let micOK = await AVAudioApplication.requestRecordPermission()
-        guard micOK else { status = "娌＄粰楹﹀厠椋庢潈闄愶紝鍘昏缃噷鎵撳紑鍐嶈瘯銆?; return }
+        guard micOK else { status = "没给麦克风权限，去设置里打开再试。"; return }
         let speechStatus = await withCheckedContinuation { cont in
             SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
         }
         guard speechStatus == .authorized else {
-            status = "娌＄粰璇煶璇嗗埆鏉冮檺锛屽幓璁剧疆閲屾墦寮€鍐嶈瘯銆?; return
+            status = "没给语音识别权限，去设置里打开再试。"; return
         }
         let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
             ?? SFSpeechRecognizer()
         guard let recognizer, recognizer.isAvailable else {
-            status = "璇煶璇嗗埆鐜板湪涓嶅彲鐢紝绋嶅悗鍐嶈瘯銆?; return
+            status = "语音识别现在不可用，稍后再试。"; return
         }
         do {
             let session = AVAudioSession.sharedInstance()
@@ -771,7 +816,7 @@ private final class TaplyDictation: ObservableObject {
             engine.prepare()
             try engine.start()
             isListening = true
-            status = "姝ｅ湪鍚紝鍐嶇偣涓€娆￠害鍏嬮鍋滄銆?
+            status = "正在听，再点一次麦克风停止。"
             task = recognizer.recognitionTask(with: req) { [weak self] result, error in
                 Task { @MainActor in
                     guard let self else { return }
@@ -786,7 +831,7 @@ private final class TaplyDictation: ObservableObject {
                 }
             }
         } catch {
-            status = "鍚啓娌″惎鍔ㄨ捣鏉ワ細\(error.localizedDescription)"
+            status = "听写没启动起来：\(error.localizedDescription)"
             stop()
         }
     }
@@ -799,7 +844,7 @@ private final class TaplyDictation: ObservableObject {
         request = nil
         task = nil
         isListening = false
-        if status.hasPrefix("姝ｅ湪鍚?) { status = "" }
+        if status.hasPrefix("正在听") { status = "" }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
@@ -807,7 +852,9 @@ private final class TaplyDictation: ObservableObject {
 private struct TaplyCommandPage: View {
     var isTab: Bool = false
     @AppStorage("taplyCommands") private var stored = ""
-    @AppStorage("taplyExecutor") private var executor = "褰撳墠妯″瀷"
+    @AppStorage("taplySiriFastLane") private var siriFastLane = true
+    @State private var fastLaneStatus = ""
+    @AppStorage("taplyExecutor") private var executor = "当前模型"
     @AppStorage("taplyAvatarDataV2") private var avatarData = ""
     @State private var draft = ""
     @State private var showMascot = false
@@ -823,7 +870,7 @@ private struct TaplyCommandPage: View {
         stored.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     }
     private var sensitive: Bool {
-        ["鍙戦€?, "浠樻", "涓嬪崟", "鏀粯", "杞处"].contains { draft.contains($0) }
+        ["发送", "付款", "下单", "支付", "转账"].contains { draft.contains($0) }
     }
 
     var body: some View {
@@ -844,10 +891,10 @@ private struct TaplyCommandPage: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("鏀瑰悕瀛楀拰澶村儚")
-                Text("褰撳墠妯″瀷 路 \(executor)")
+                .accessibilityLabel("改名字和头像")
+                Text("当前模型 · \(executor)")
                     .font(.footnote).foregroundStyle(.secondary)
-                if !isTab { Button("鍙栨秷") { dismiss() } }
+                if !isTab { Button("取消") { dismiss() } }
             }
             .padding(.top, 12).padding(.bottom, 8)
             .frame(maxWidth: .infinity)
@@ -857,7 +904,7 @@ private struct TaplyCommandPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if commands.isEmpty {
-                        Text("璇翠竴鍙ヨ瘽浜や唬瀹冿紝鑱婂ぉ浼氳鍦ㄨ繖閲屻€?)
+                        Text("说一句话交代它，聊天会记在这里。")
                             .font(.subheadline).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.top, 24)
@@ -870,12 +917,22 @@ private struct TaplyCommandPage: View {
                                 .background(Color.blue, in: RoundedRectangle(cornerRadius: 18))
                                 .contextMenu {
                                     Button(role: .destructive) { remove(at: index) } label: {
-                                        Label("鍒犻櫎杩欐潯", systemImage: "trash")
+                                        Label("删除这条", systemImage: "trash")
                                     }
                                 }
                         }
                         HStack {
-                            Text("宸茶涓嬨€傛墽琛屾椂鍙戦€佸拰浠樻鍏堢瓑浣犳壒鍑嗐€?)
+                            Text("已记下。执行时发送和付款先等你批准。")
+                                .font(.body)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Color(.systemGroupedBackground),
+                                            in: RoundedRectangle(cornerRadius: 18))
+                            Spacer(minLength: 60)
+                        }
+                    }
+                    if !fastLaneStatus.isEmpty {
+                        HStack {
+                            Text(fastLaneStatus)
                                 .font(.body)
                                 .padding(.horizontal, 14).padding(.vertical, 10)
                                 .background(Color(.systemGroupedBackground),
@@ -887,18 +944,18 @@ private struct TaplyCommandPage: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 10) {
                                 Image(systemName: "checkmark.shield.fill").foregroundStyle(.orange)
-                                Text("闇€瑕佷綘鎵瑰噯").font(.headline)
+                                Text("需要你批准").font(.headline)
                             }
-                            Text("杩欐潯娑堟伅娑夊強鍙戦€佹垨浠樻锛歕(draft)")
+                            Text("这条消息涉及发送或付款：\(draft)")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             HStack(spacing: 12) {
                                 Button { pendingApproval = false; inputFocused = false } label: {
-                                    Text("鎷掔粷").font(.body.weight(.semibold)).foregroundStyle(.red)
+                                    Text("拒绝").font(.body.weight(.semibold)).foregroundStyle(.red)
                                         .frame(maxWidth: .infinity).frame(height: 44)
                                         .background(Color(.systemBackground), in: Capsule())
                                 }
                                 Button { pendingApproval = false; save() } label: {
-                                    Text("鎵瑰噯").font(.body.weight(.semibold)).foregroundStyle(.white)
+                                    Text("批准").font(.body.weight(.semibold)).foregroundStyle(.white)
                                         .frame(maxWidth: .infinity).frame(height: 44)
                                         .background(Color.blue, in: Capsule())
                                 }
@@ -946,7 +1003,7 @@ private struct TaplyCommandPage: View {
             }
             // One fused input container (user 2026-12-14): + on the left,
             // text in the middle, mic and send arrow inside the right end
-            // 鈥?no floating circles outside the field. Send is grey with
+            // — no floating circles outside the field. Send is grey with
             // no text, black with text; mic is a plain icon, red while
             // listening.
             HStack(alignment: .bottom, spacing: 2) {
@@ -956,8 +1013,8 @@ private struct TaplyCommandPage: View {
                         .foregroundStyle(.secondary).frame(width: 36, height: 40)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("娣诲姞鐓х墖鎴栬棰?)
-                TextField("璇磋骞蹭粈涔堚€?, text: $draft, axis: .vertical)
+                .accessibilityLabel("添加照片或视频")
+                TextField("说要干什么…", text: $draft, axis: .vertical)
                     .lineLimit(1...3).focused($inputFocused)
                     .padding(.vertical, 10)
                 Button {
@@ -970,7 +1027,7 @@ private struct TaplyCommandPage: View {
                         .frame(width: 36, height: 40)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(dictation.isListening ? "鍋滄鍚啓" : "璇煶杈撳叆锛岀偣涓€涓嬪紑濮嬪惉鍐?)
+                .accessibilityLabel(dictation.isListening ? "停止听写" : "语音输入，点一下开始听写")
                 Button {
                     // Sending always puts the keyboard away so the tab bar
                     // is reachable again (user 2026-12-14).
@@ -985,7 +1042,7 @@ private struct TaplyCommandPage: View {
                         .contentShape(Rectangle())
                 }
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel("鍙戦€佹秷鎭?)
+                .accessibilityLabel("发送消息")
             }
             .padding(.horizontal, 6)
             .background(Color(.systemGroupedBackground),
@@ -1022,9 +1079,23 @@ private struct TaplyCommandPage: View {
         guard !text.isEmpty else { return }
         var clean = text.replacingOccurrences(of: "\n", with: " ")
         if !pickerItems.isEmpty {
-            clean += " [闄勪欢 \(pickerItems.count) 涓細鐓х墖 \(thumbnails.count) / 瑙嗛 \(videoCount)]"
+            clean += " [附件 \(pickerItems.count) 个：照片 \(thumbnails.count) / 视频 \(videoCount)]"
         }
         stored = stored.isEmpty ? clean : clean + "\n" + stored
+        // Siri fast lane, wired 2026-12-14: simple tasks go through the
+        // system front door (tel:/sms:/named Shortcut) instead of screen
+        // taps, so a call never sits behind the approval gate. When the
+        // front door cannot do it (bare name with no Shortcut, WeChat),
+        // say so plainly — no fake "done".
+        if TaplyTaskRouter.route(for: text, siriFastLaneEnabled: siriFastLane) == .siri {
+            if TaplyFastLane.execute(text, siriFastLaneEnabled: siriFastLane) {
+                fastLaneStatus = "已走系统快速通道打开，剩下的确认你点一下就行。"
+            } else {
+                fastLaneStatus = "这条快速通道还没接通：打电话要么带号码，要么先在快捷指令里建一个「打电话给某人」；发微信只能走点屏幕。已记下，没执行。"
+            }
+        } else {
+            fastLaneStatus = ""
+        }
         draft = ""
         pickerItems = []
         thumbnails = []
@@ -1044,7 +1115,7 @@ private struct TaplyCommandPage: View {
 // Personal task summary with real add/edit/delete and local notifications.
 // Storage: @AppStorage lines "id|title|category|whenText|mode|dateISO".
 // Presets seed once, then are fully user-editable and deletable.
-// Types: 鍒扮偣鎻愰啋鎴?(notification only) / 鍒扮偣鑷姩鎿嶄綔 (notification at
+// Types: 到点提醒我 (notification only) / 到点自动操作 (notification at
 // the set time; iOS cannot tap other apps from lock screen/background, so the
 // user unlocks and confirms in chat before anything operates).
 
@@ -1088,22 +1159,22 @@ private enum TaplyTaskNotifications {
                             schedule(id: id, title: title, mode: mode, interval: rawInterval, completion: completion)
                         } else {
                             DispatchQueue.main.async {
-                                completion?(false, "閫氱煡鏉冮檺娌″紑锛歕(error?.localizedDescription ?? "鐢ㄦ埛鏈厑璁?)")
+                                completion?(false, "通知权限没开：\(error?.localizedDescription ?? "用户未允许")")
                             }
                         }
                     }
                 } else {
-                    DispatchQueue.main.async { completion?(false, "閫氱煡鏉冮檺鐘舵€侊細\(statusText(status))锛岃鍦ㄧ郴缁熻缃墦寮€") }
+                    DispatchQueue.main.async { completion?(false, "通知权限状态：\(statusText(status))，请在系统设置打开") }
                 }
                 return
             }
             let content = UNMutableNotificationContent()
             content.title = title
-            content.body = mode == "鍒扮偣鑷姩鎿嶄綔"
-                ? "鍒扮偣浜嗐€傝瑙ｉ攣鎵嬫満纭鍚庯紝鍐嶇敱浣犲湪鑱婂ぉ椤甸€夌殑妯″瀷鎿嶄綔锛涢攣灞忓悗鍙颁笉鑳借嚜鍔ㄧ偣銆?
-                : "鍒扮偣浜嗭紝杩欐槸浣犱氦浠ｇ殑鎻愰啋銆?
+            content.body = mode == "到点自动操作"
+                ? "到点了。请解锁手机确认后，再由你在聊天页选的模型操作；锁屏后台不能自动点。"
+                : "到点了，这是你交代的提醒。"
             content.sound = .default
-            // No badge: user 2026-12-14 鈥?red dot stayed on icon after opening.
+            // No badge: user 2026-12-14 — red dot stayed on icon after opening.
             content.badge = nil
             content.interruptionLevel = .timeSensitive
             content.threadIdentifier = "taply-tasks"
@@ -1125,9 +1196,9 @@ private enum TaplyTaskNotifications {
                         let ok = addError == nil && after.contains { $0.identifier == identifier }
                         DispatchQueue.main.async {
                             if ok {
-                                completion?(true, "宸叉帓涓婏紝\(Int(interval))绉掑悗鍝嶏紙寰呭彂\(mine.count)鏉★級")
+                                completion?(true, "已排上，\(Int(interval))秒后响（待发\(mine.count)条）")
                             } else {
-                                completion?(false, "鎺掗€氱煡澶辫触锛歕(addError?.localizedDescription ?? "鍥炴煡涓嶅埌杩欐潯")锛堝緟鍙慭(mine.count)鏉★級")
+                                completion?(false, "排通知失败：\(addError?.localizedDescription ?? "回查不到这条")（待发\(mine.count)条）")
                             }
                         }
                     }
@@ -1137,7 +1208,7 @@ private enum TaplyTaskNotifications {
     }
 
     static func scheduleTest(completion: @escaping (Bool, String) -> Void) {
-        schedule(id: "test-1min", title: "Taply 娴嬭瘯鎻愰啋", mode: "鍒扮偣鎻愰啋鎴?,
+        schedule(id: "test-1min", title: "Taply 测试提醒", mode: "到点提醒我",
                  interval: 10, completion: completion)
     }
 
@@ -1153,21 +1224,21 @@ private enum TaplyTaskNotifications {
 
     static func statusText(_ status: UNAuthorizationStatus) -> String {
         switch status {
-        case .authorized: return "宸叉巿鏉?
-        case .denied: return "宸叉嫆缁?
-        case .notDetermined: return "鏈闂?
-        case .provisional: return "涓存椂鎺堟潈(闈欓粯)"
-        case .ephemeral: return "涓存椂鎺堟潈"
-        @unknown default: return "鏈煡(\(status.rawValue))"
+        case .authorized: return "已授权"
+        case .denied: return "已拒绝"
+        case .notDetermined: return "未询问"
+        case .provisional: return "临时授权(静默)"
+        case .ephemeral: return "临时授权"
+        @unknown default: return "未知(\(status.rawValue))"
         }
     }
 
     private static func settingText(_ setting: UNNotificationSetting) -> String {
         switch setting {
-        case .enabled: return "寮€"
-        case .disabled: return "鍏?
-        case .notSupported: return "涓嶆敮鎸?
-        @unknown default: return "鏈煡"
+        case .enabled: return "开"
+        case .disabled: return "关"
+        case .notSupported: return "不支持"
+        @unknown default: return "未知"
         }
     }
 
@@ -1183,7 +1254,7 @@ private enum TaplyTaskNotifications {
                         return nil
                     }.min()
                     let next = nextDate.map {
-                        "锛屾渶杩戜竴鏉(max(0, Int($0.timeIntervalSinceNow)))绉掑悗"
+                        "，最近一条\(max(0, Int($0.timeIntervalSinceNow)))秒后"
                     } ?? ""
                     let mineDelivered = delivered.filter {
                         $0.request.identifier.hasPrefix("taply-task-")
@@ -1192,16 +1263,16 @@ private enum TaplyTaskNotifications {
                         let f = DateFormatter()
                         f.locale = Locale(identifier: "zh_CN")
                         f.dateFormat = "HH:mm:ss"
-                        return "锛孴aply鏈€杩戦€佽揪\(f.string(from: date))"
+                        return "，Taply最近送达\(f.string(from: date))"
                     } ?? ""
-                    let text = "璇婃柇锛氭巿鏉僜(statusText(settings.authorizationStatus))"
-                        + " 路 妯箙\(settingText(settings.alertSetting))"
-                        + " 路 閿佸睆\(settingText(settings.lockScreenSetting))"
-                        + " 路 閫氱煡涓績\(settingText(settings.notificationCenterSetting))"
-                        + " 路 澹伴煶\(settingText(settings.soundSetting))"
-                        + " 路 浼樺厛鏄剧ず\(settingText(settings.timeSensitiveSetting))"
-                        + " 路 寰呭彂\(pending.count)鏉?Taply \(mine.count)鏉(next))"
-                        + " 路 宸查€佽揪\(delivered.count)鏉?Taply \(mineDelivered.count)鏉(lastDelivered))"
+                    let text = "诊断：授权\(statusText(settings.authorizationStatus))"
+                        + " · 横幅\(settingText(settings.alertSetting))"
+                        + " · 锁屏\(settingText(settings.lockScreenSetting))"
+                        + " · 通知中心\(settingText(settings.notificationCenterSetting))"
+                        + " · 声音\(settingText(settings.soundSetting))"
+                        + " · 优先显示\(settingText(settings.timeSensitiveSetting))"
+                        + " · 待发\(pending.count)条(Taply \(mine.count)条\(next))"
+                        + " · 已送达\(delivered.count)条(Taply \(mineDelivered.count)条\(lastDelivered))"
                     DispatchQueue.main.async { completion(text) }
                 }
             }
@@ -1216,22 +1287,22 @@ private struct TaplyTasksPage: View {
     @State private var editingIndex: Int? = nil
     @State private var showForm = false
     @State private var formTitle = ""
-    @State private var formCategory = "鐢熸椿鐞愪簨"
-    @State private var formMode = "鍒扮偣鎻愰啋鎴?
+    @State private var formCategory = "生活琐事"
+    @State private var formMode = "到点提醒我"
     @State private var formNote = ""
     @State private var formDate = Date().addingTimeInterval(3600)
     @State private var testNote = ""
     @State private var showTestAlert = false
     @State private var diagNote = ""
 
-    private let categories = ["鎷峆鍦板潡", "灏忚鏇存柊", "璁㈡満绁ㄦ煡浠?, "鏃呮父娓呭崟", "鐢熸椿鐞愪簨"]
-    private let modes = ["鍒扮偣鎻愰啋鎴?, "鍒扮偣鑷姩鎿嶄綔"]
+    private let categories = ["拍P地块", "小说更新", "订机票查价", "旅游清单", "生活琐事"]
+    private let modes = ["到点提醒我", "到点自动操作"]
     private let presetLines = [
-        "鎷峆鍦板潡鐓х墖|鎷峆鍦板潡|鐝鏃?鐧界彮13:50 / 澶滅彮20:00|鍒扮偣鎻愰啋鎴憒|",
-        "灏忚鏇存柊|灏忚鏇存柊|姣忓ぉ姣忔湰2绔爘鍒扮偣鑷姩鎿嶄綔||",
-        "璁㈡満绁ㄦ煡浠穦璁㈡満绁ㄦ煡浠穦鏃堕棿鏈畾|鍒扮偣鎻愰啋鎴憒|",
-        "鏃呮父娓呭崟|鏃呮父娓呭崟|鍑哄彂鍓峾鍒扮偣鎻愰啋鎴憒|",
-        "鐢熸椿鐞愪簨|鐢熸椿鐞愪簨|鏃堕棿鏈畾|鍒扮偣鎻愰啋鎴憒|",
+        "拍P地块照片|拍P地块|班次日 白班13:50 / 夜班20:00|到点提醒我||",
+        "小说更新|小说更新|每天每本2章|到点自动操作||",
+        "订机票查价|订机票查价|时间未定|到点提醒我||",
+        "旅游清单|旅游清单|出发前|到点提醒我||",
+        "生活琐事|生活琐事|时间未定|到点提醒我||",
     ]
 
     private var items: [[String]] {
@@ -1241,41 +1312,41 @@ private struct TaplyTasksPage: View {
     }
 
     private func dateText(_ iso: String) -> String {
-        guard let date = ISO8601DateFormatter().date(from: iso) else { return "鏈瀹氭椂闂? }
+        guard let date = ISO8601DateFormatter().date(from: iso) else { return "未设定时间" }
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M鏈坉鏃?HH:mm"
+        f.dateFormat = "M月d日 HH:mm"
         return f.string(from: date)
     }
 
     var body: some View {
         TaplyPage {
             TaplyCard {
-                TaplyRow(icon: "bell.fill", color: .red, title: "鍒扮偣鎻愰啋",
-                         subtitle: "鏈湴閫氱煡宸叉帴閫?路 璁惧畾鏃ユ湡鏃跺垎鍚庡埌鐐瑰搷",
-                         trailing: "宸叉帴閫?, trailingColor: .green) {
-                    detail = TaplyDetail(title: "鍒扮偣鎻愰啋",
-                        body: "鏈湴閫氱煡宸叉帴閫氾細鏂板鎴栫紪杈戜换鍔℃椂閫夊ソ鏃ユ湡鍜屾椂鍒嗭紝鍒扮偣鎵嬫満浼氬脊閫氱煡銆傜涓€娆′繚瀛樹細璇锋眰閫氱煡鏉冮檺锛岃鐐瑰厑璁革紱娌″厑璁稿氨涓嶄細鍝嶏紝鍙湪绯荤粺璁剧疆閲屾墦寮€ Taply 閫氱煡銆?)
+                TaplyRow(icon: "bell.fill", color: .red, title: "到点提醒",
+                         subtitle: "本地通知已接通 · 设定日期时分后到点响",
+                         trailing: "已接通", trailingColor: .green) {
+                    detail = TaplyDetail(title: "到点提醒",
+                        body: "本地通知已接通：新增或编辑任务时选好日期和时分，到点手机会弹通知。第一次保存会请求通知权限，请点允许；没允许就不会响，可在系统设置里打开 Taply 通知。")
                 }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "hand.tap.fill", color: .blue, title: "鍒扮偣鑷姩鎿嶄綔",
-                         subtitle: "鍒扮偣鍏堥€氱煡 路 瑙ｉ攣纭鍚庢墠鎿嶄綔",
-                         trailing: "闇€纭", trailingColor: .orange) {
-                    detail = TaplyDetail(title: "鍒扮偣鑷姩鎿嶄綔",
-                        body: "閿佸睆鍜屽悗鍙颁笉鑳借嚜鍔ㄧ偣鍒殑App锛岃繖鏄嫻鏋滅殑闄愬埗銆傚埌鐐瑰厛鍙綘纭鍐嶅姩鎵嬶紝鎵ц鏂圭敱浣犻€夌殑妯″瀷鍐冲畾锛涘彂閫佸拰浠樻鍏堟壒鍑嗐€?)
+                TaplyRow(icon: "hand.tap.fill", color: .blue, title: "到点自动操作",
+                         subtitle: "到点先通知 · 解锁确认后才操作",
+                         trailing: "需确认", trailingColor: .orange) {
+                    detail = TaplyDetail(title: "到点自动操作",
+                        body: "锁屏和后台不能自动点别的App，这是苹果的限制。到点先叫你确认再动手，执行方由你选的模型决定；发送和付款先批准。")
                 }
             }
-            TaplyBlackButton(title: "+ 浜や唬涓€浠朵簨") {
+            TaplyBlackButton(title: "+ 交代一件事") {
                 editingIndex = nil
-                formTitle = ""; formCategory = "鐢熸椿鐞愪簨"
-                formMode = "鍒扮偣鎻愰啋鎴?; formNote = ""
+                formTitle = ""; formCategory = "生活琐事"
+                formMode = "到点提醒我"; formNote = ""
                 formDate = Date().addingTimeInterval(3600)
                 showForm = true
             }
             Button {
-                testNote = "姝ｅ湪鎺掓祴璇曟彁閱掆€?
+                testNote = "正在排测试提醒…"
                 TaplyTaskNotifications.scheduleTest { ok, note in
-                    testNote = ok ? "娴嬭瘯鎻愰啋宸叉帓涓婏紝10绉掑悗寮广€傚彲浠ラ攣灞忕瓑锛屼篃鍙互鍋滃湪鏈〉銆俓(note)" : note
+                    testNote = ok ? "测试提醒已排上，10秒后弹。可以锁屏等，也可以停在本页。\(note)" : note
                     TaplyTaskNotifications.diagnostics { diagNote = $0 }
                     if ok {
                         // Foreground fallback: if the system banner is silenced
@@ -1293,7 +1364,7 @@ private struct TaplyTasksPage: View {
                     }
                 }
             } label: {
-                Text("10绉掑悗娴嬭瘯鎻愰啋").font(.body.weight(.semibold)).foregroundStyle(.blue)
+                Text("10秒后测试提醒").font(.body.weight(.semibold)).foregroundStyle(.blue)
                     .frame(maxWidth: .infinity).frame(height: 48)
                     .background(Color.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
             }
@@ -1301,10 +1372,10 @@ private struct TaplyTasksPage: View {
                 Text(testNote).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
-                Text(diagNote.isEmpty ? "璇婃柇锛氱偣鍙宠竟鍒锋柊" : diagNote)
+                Text(diagNote.isEmpty ? "诊断：点右边刷新" : diagNote)
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("鍒锋柊璇婃柇") {
+                Button("刷新诊断") {
                     TaplyTaskNotifications.diagnostics { diagNote = $0 }
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(.blue)
@@ -1312,7 +1383,7 @@ private struct TaplyTasksPage: View {
             .onAppear { TaplyTaskNotifications.diagnostics { diagNote = $0 } }
             if items.isEmpty {
                 TaplyCard {
-                    Text("娓呭崟鏄┖鐨勩€傜偣涓婇潰銆? 浜や唬涓€浠朵簨銆嶅姞绗竴鏉°€?)
+                    Text("清单是空的。点上面「+ 交代一件事」加第一条。")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 14)
@@ -1324,7 +1395,7 @@ private struct TaplyTasksPage: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item[1]).font(.body)
-                                Text("\(item[2]) 路 \(item[5].isEmpty ? item[3] : dateText(item[5])) 路 \(item[4])")
+                                Text("\(item[2]) · \(item[5].isEmpty ? item[3] : dateText(item[5])) · \(item[4])")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -1338,23 +1409,23 @@ private struct TaplyTasksPage: View {
                         .onTapGesture { openEdit(index) }
                         .contextMenu {
                             Button { openEdit(index) } label: {
-                                Label("缂栬緫", systemImage: "pencil")
+                                Label("编辑", systemImage: "pencil")
                             }
                             Button(role: .destructive) { remove(at: index) } label: {
-                                Label("鍒犻櫎杩欐潯", systemImage: "trash")
+                                Label("删除这条", systemImage: "trash")
                             }
                         }
                     }
                 }
-                Text("鐐逛竴琛岀紪杈戞棩鏈熸椂鍒嗗拰绫诲瀷 路 闀挎寜鎴栫偣鍨冨溇妗跺垹闄?路 棰勭疆鐨勪篃鑳藉垹")
+                Text("点一行编辑日期时分和类型 · 长按或点垃圾桶删除 · 预置的也能删")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .onAppear { migrateAndSeed() }
-        .alert("Taply 娴嬭瘯鎻愰啋", isPresented: $showTestAlert) {
-            Button("鐭ラ亾浜?, role: .cancel) {}
+        .alert("Taply 测试提醒", isPresented: $showTestAlert) {
+            Button("知道了", role: .cancel) {}
         } message: {
-            Text("鍒扮偣浜嗭紝杩欐槸浣犱氦浠ｇ殑鎻愰啋銆傚仠鍦ㄦ湰椤垫椂鐢?Taply 鑷繁寮瑰嚭锛涢攣灞忓拰鍒峰埆鐨?App 鏃惰蛋绯荤粺閫氱煡妯箙銆?)
+            Text("到点了，这是你交代的提醒。停在本页时由 Taply 自己弹出；锁屏和刷别的 App 时走系统通知横幅。")
         }
         .taplyDetailSheet(item: $detail)
         .sheet(isPresented: $showForm) {
@@ -1362,19 +1433,19 @@ private struct TaplyTasksPage: View {
                 HStack {
                     Text("Taply").font(.headline).foregroundStyle(.blue)
                     Spacer()
-                    Button("鍙栨秷") { showForm = false }
+                    Button("取消") { showForm = false }
                 }
-                Text(editingIndex == nil ? "浜や唬涓€浠朵簨" : "缂栬緫浠诲姟")
+                Text(editingIndex == nil ? "交代一件事" : "编辑任务")
                     .font(.system(size: 32, weight: .bold))
-                Text("浠诲姟鍚嶇О").font(.subheadline.weight(.semibold))
+                Text("任务名称").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                TextField("瑕佸仛浠€涔?, text: $formTitle)
+                TextField("要做什么", text: $formTitle)
                     .padding(.horizontal, 16).frame(height: 52)
                     .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
-                Text("鏃堕棿").font(.subheadline.weight(.semibold))
+                Text("时间").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 TaplyCard {
-                    DatePicker("鏃ユ湡", selection: $formDate, displayedComponents: [.date])
+                    DatePicker("日期", selection: $formDate, displayedComponents: [.date])
                         .environment(\.locale, Locale(identifier: "zh_CN"))
                         .padding(.vertical, 10)
                     Divider()
@@ -1385,20 +1456,20 @@ private struct TaplyTasksPage: View {
                         .frame(maxWidth: .infinity)
                 }
                 if formDate <= Date() {
-                    Text("杩欎釜鏃堕棿宸茬粡杩囦簡锛岄€氱煡涓嶄細鍝嶏紝璇烽€変互鍚庣殑鏃堕棿銆?)
+                    Text("这个时间已经过了，通知不会响，请选以后的时间。")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
                 }
-                Text("鍒扮偣鎬庝箞鍔?).font(.subheadline.weight(.semibold))
+                Text("到点怎么办").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                modeCard("鍒扮偣鎻愰啋鎴?, "鎵嬫満寮归€氱煡鎻愰啋浣?)
-                modeCard("鍒扮偣鑷姩鎿嶄綔", "鍒扮偣鍏堝彨浣犵‘璁わ紝鍐嶅姩鎵?)
-                Text("澶囨敞").font(.subheadline.weight(.semibold))
+                modeCard("到点提醒我", "手机弹通知提醒你")
+                modeCard("到点自动操作", "到点先叫你确认，再动手")
+                Text("备注").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                TextField("澶囨敞锛堝彲涓嶅～锛?, text: $formNote)
+                TextField("备注（可不填）", text: $formNote)
                     .padding(.horizontal, 16).frame(height: 52)
                     .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
                 Button { save() } label: {
-                    Text("淇濆瓨").font(.body.weight(.semibold)).foregroundStyle(.white)
+                    Text("保存").font(.body.weight(.semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 52)
                         .background(Color.blue, in: Capsule())
                 }
@@ -1407,7 +1478,7 @@ private struct TaplyTasksPage: View {
                         remove(at: index)
                         showForm = false
                     } label: {
-                        Text("鍒犻櫎浠诲姟").font(.body.weight(.semibold))
+                        Text("删除任务").font(.body.weight(.semibold))
                             .foregroundStyle(.red)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16).frame(height: 52)
@@ -1444,20 +1515,20 @@ private struct TaplyTasksPage: View {
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             if parts.count == 4 {
                 changed = true
-                let mode = parts[3].contains("鎿嶄綔") ? "鍒扮偣鑷姩鎿嶄綔" : "鍒扮偣鎻愰啋鎴?
+                let mode = parts[3].contains("操作") ? "到点自动操作" : "到点提醒我"
                 return [UUID().uuidString, parts[0], parts[1], parts[2], mode, "", ""]
                     .joined(separator: "|")
             }
             if parts.count == 6 {
                 changed = true
                 var migrated = parts + [""]
-                if migrated[4].contains("鎿嶄綔") { migrated[4] = "鍒扮偣鑷姩鎿嶄綔" }
+                if migrated[4].contains("操作") { migrated[4] = "到点自动操作" }
                 return migrated.joined(separator: "|")
             }
-            if parts.count == 7 && parts[4].contains("鎿嶄綔") && parts[4] != "鍒扮偣鑷姩鎿嶄綔" {
+            if parts.count == 7 && parts[4].contains("操作") && parts[4] != "到点自动操作" {
                 changed = true
                 var migrated = parts
-                migrated[4] = "鍒扮偣鑷姩鎿嶄綔"
+                migrated[4] = "到点自动操作"
                 return migrated.joined(separator: "|")
             }
             return line
@@ -1490,7 +1561,7 @@ private struct TaplyTasksPage: View {
         let title = formTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         let clean = { (v: String) in
-            v.replacingOccurrences(of: "|", with: "锛?)
+            v.replacingOccurrences(of: "|", with: "／")
              .replacingOccurrences(of: "\n", with: " ")
         }
         let iso = ISO8601DateFormatter().string(from: formDate)
@@ -1534,22 +1605,22 @@ private struct TaplyConnectionPage: View {
     @State private var note = ""
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "杩炴帴涓庨厤瀵?, subtitle: "姣忎汉閮ㄧ讲鑷繁鐨勪腑缁э紝鏁版嵁涓嶈繃浠栦汉鎵?)
+            TaplyHeader(title: "连接与配对", subtitle: "每人部署自己的中继，数据不过他人手")
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
-                TaplyRow(icon: "wifi", color: .blue, title: "杩滅▼杩炴帴",
+                TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                          subtitle: taplyRelayHost(model),
                          trailing: relay.0, trailingColor: relay.1) {
-                    detail = TaplyDetail(title: "杩滅▼杩炴帴",
-                        body: "杩欐槸涓户鐨勭湡瀹炵姸鎬併€傝繙绋嬪湪绾垮彧璇存槑涓户閫氾紝涓嶇瓑浜庢墜鏈哄洖鐜€氾紝涓ゆ牱閮借鐪嬨€?)
+                    detail = TaplyDetail(title: "远程连接",
+                        body: "这是中继的真实状态。远程在线只说明中继通，不等于手机回环通，两样都要看。")
                 }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "iphone", color: .green, title: "鎵嬫満鍥炵幆",
+                TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                          subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) {
-                    detail = TaplyDetail(title: "鎵嬫満鍥炵幆",
-                        body: "鍥炵幆閫氭墠鑳借灞忓拰鐐规寜銆傛病閫氭椂锛氬皬鐏寮€鍏虫墦寮€銆佸寘鍚矾鐢?10.7.0.1/32 鎵撳紑锛屼細璇濆叧鎺夊啀鎵撳紑锛屽瘑鐮佹鍑烘潵椹笂杈撱€?)
+                    detail = TaplyDetail(title: "手机回环",
+                        body: "回环通才能读屏和点按。没通时：小火箭开关打开、包含路由 10.7.0.1/32 打开，会话关掉再打开，密码框出来马上输。")
                 }
                 Divider().padding(.leading, 42)
                 HStack(spacing: 12) {
@@ -1558,8 +1629,8 @@ private struct TaplyConnectionPage: View {
                         .foregroundStyle(.white).frame(width: 30, height: 30)
                         .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 8))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("杩滅▼杩炴帴寮€鍏?).font(.body.weight(.semibold))
-                        Text(model.relayAddress == nil ? "鍏堝湪涓嬮潰濉腑缁у湴鍧€" : "鍏虫帀鍚庡闈㈣繛涓嶈繘鏉?)
+                        Text("远程连接开关").font(.body.weight(.semibold))
+                        Text(model.relayAddress == nil ? "先在下面填中继地址" : "关掉后外面连不进来")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1571,34 +1642,34 @@ private struct TaplyConnectionPage: View {
             }
             TaplyCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("涓户鍦板潃").font(.body.weight(.semibold))
-                    TextField("https://浣犵殑涓户.onrender.com", text: $address)
+                    Text("中继地址").font(.body.weight(.semibold))
+                    TextField("https://你的中继.onrender.com", text: $address)
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                    Text("閮ㄧ讲濂借嚜宸辩殑涓户鍚庯紝鎶婄綉鍧€濉繖閲屼繚瀛樸€傞厤瀵瑰瘑閽ュ湪閮ㄧ讲鏃剁敓鎴愶紝涓嶈鍙戠粰鍒汉銆?)
+                    Text("部署好自己的中继后，把网址填这里保存。配对密钥在部署时生成，不要发给别人。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if !note.isEmpty {
                         Text(note).font(.footnote.weight(.semibold))
-                            .foregroundStyle(note.hasPrefix("宸蹭繚瀛?) ? .green : .red)
+                            .foregroundStyle(note.hasPrefix("已保存") ? .green : .red)
                     }
                 }
                 .padding(.vertical, 14)
             }
-            TaplyBlackButton(title: "淇濆瓨涓户鍦板潃") {
+            TaplyBlackButton(title: "保存中继地址") {
                 let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-                note = model.setRelay(text) ? "宸蹭繚瀛橈紝姝ｅ湪杩炴帴銆? : "鍦板潃涓嶅锛屾鏌ユ湁娌℃湁鎶勯敊锛岃甯?https://銆?
+                note = model.setRelay(text) ? "已保存，正在连接。" : "地址不对，检查有没有抄错，要带 https://。"
             }
             TaplyCard {
                 TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
-                         title: "閮ㄧ讲鑷繁鐨勪腑缁?,
-                         subtitle: "鍗婅嚜鍔ㄥ紩瀵?路 涓€姝ヤ竴姝ユ暀浣?) { showDeploy = true }
+                         title: "部署自己的中继",
+                         subtitle: "半自动引导 · 一步一步教你") { showDeploy = true }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "shield.fill", color: .green, title: "瀹夊叏璇存槑",
-                         subtitle: "閿佸睆鍜屼粯娆鹃』浣犵‘璁?) {
-                    detail = TaplyDetail(title: "瀹夊叏璇存槑",
-                        body: "閿佸睆鍜屼粯娆鹃』浣犵‘璁わ紱鍙戦€佸拰浠樻鍏堢粡浣犳壒鍑嗭紱浣犲湪鑱婂ぉ鐣岄潰鏃朵笉鎿嶄綔鎵嬫満锛屼綘璇村紑濮嬫墠鍔ㄣ€?)
+                TaplyRow(icon: "shield.fill", color: .green, title: "安全说明",
+                         subtitle: "锁屏和付款须你确认") {
+                    detail = TaplyDetail(title: "安全说明",
+                        body: "锁屏和付款须你确认；发送和付款先经你批准；你在聊天界面时不操作手机，你说开始才动。")
                 }
             }
         }
@@ -1626,30 +1697,30 @@ private struct TaplyDeployGuidePage: View {
             HStack {
                 Text("Taply").font(.headline).foregroundStyle(.blue)
                 Spacer()
-                Button("鍙栨秷") { dismiss() }
+                Button("取消") { dismiss() }
             }
-            Text("閮ㄧ讲鑷繁鐨勪腑缁?).font(.system(size: 32, weight: .bold))
-            Text("绗?\(step) / 4 姝?).font(.subheadline.weight(.semibold))
+            Text("部署自己的中继").font(.system(size: 32, weight: .bold))
+            Text("第 \(step) / 4 步").font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             if step == 1 {
-                stepCard(title: "鎵撳紑 Render 閮ㄧ讲椤?,
-                         body: "鐐逛笅闈㈡寜閽紝浼氭墦寮€ Render 缃戠珯銆備綘浼氱湅鍒扮櫥褰曢〉鎴栨帶鍒跺彴棣栭〉銆俓n\n鍗′綇鎬庝箞鍔烇細鎵撲笉寮€灏辨鏌ョ綉缁滐紝鎴栧湪娴忚鍣ㄦ墜鍔ㄨ緭鍏?render.com銆?,
-                         button: "鎵撳紑 Render") {
+                stepCard(title: "打开 Render 部署页",
+                         body: "点下面按钮，会打开 Render 网站。你会看到登录页或控制台首页。\n\n卡住怎么办：打不开就检查网络，或在浏览器手动输入 render.com。",
+                         button: "打开 Render") {
                     TaplyFastLane.open(URL(string: "https://dashboard.render.com/")!)
                 }
             } else if step == 2 {
-                stepCard(title: "鐧诲綍骞剁‘璁ゅ垱寤?,
-                         body: "鍦?Render 鐧诲綍浣犺嚜宸辩殑璐﹀彿锛岀偣 New 鏂板缓 Web Service锛岄€夊厤璐规。锛屼竴璺偣纭鍒涘缓銆備綘浼氱湅鍒版湇鍔″紑濮嬮儴缃层€佺姸鎬佸彉鎴?Live銆俓n\n鍗′綇鎬庝箞鍔烇細鐧诲綍鍜屾巿鏉冨彧鑳戒綘鏈汉鐐癸紝鎴戞浛涓嶄簡锛涢€夐敊浜嗗彲浠ュ垹鎺夐噸寤猴紝涓嶆敹璐归€夊厤璐规。銆?,
-                         button: "鎵撳紑 Render 鎺у埗鍙?) {
+                stepCard(title: "登录并确认创建",
+                         body: "在 Render 登录你自己的账号，点 New 新建 Web Service，选免费档，一路点确认创建。你会看到服务开始部署、状态变成 Live。\n\n卡住怎么办：登录和授权只能你本人点，我替不了；选错了可以删掉重建，不收费选免费档。",
+                         button: "打开 Render 控制台") {
                     TaplyFastLane.open(URL(string: "https://dashboard.render.com/")!)
                 }
             } else if step == 3 {
                 TaplyCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("澶嶅埗閰嶅鍦板潃濉洖").font(.headline)
-                        Text("閮ㄧ讲濂藉悗 Render 浼氱粰浣犱竴涓綉鍧€锛屽鍒跺畠绮樺湪涓嬮潰锛岀偣淇濆瓨銆俓n\n鍗′綇鎬庝箞鍔烇細鎵句笉鍒扮綉鍧€灏卞洖 Render 鏈嶅姟椤甸《閮ㄧ湅锛屽舰濡?xxx.onrender.com銆?)
+                        Text("复制配对地址填回").font(.headline)
+                        Text("部署好后 Render 会给你一个网址，复制它粘在下面，点保存。\n\n卡住怎么办：找不到网址就回 Render 服务页顶部看，形如 xxx.onrender.com。")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        TextField("鎶婄綉鍧€绮樺湪杩欓噷", text: $pastedAddress)
+                        TextField("把网址粘在这里", text: $pastedAddress)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                     }
@@ -1657,31 +1728,31 @@ private struct TaplyDeployGuidePage: View {
                 }
                 if !note.isEmpty {
                     Text(note).font(.footnote.weight(.semibold))
-                        .foregroundStyle(note.hasPrefix("宸蹭繚瀛?) ? .green : .red)
+                        .foregroundStyle(note.hasPrefix("已保存") ? .green : .red)
                 }
-                TaplyBlackButton(title: "淇濆瓨涓户鍦板潃") {
+                TaplyBlackButton(title: "保存中继地址") {
                     let text = pastedAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-                    note = model.setRelay(text) ? "宸蹭繚瀛橈紝鐐逛笅涓€姝ョ湅鐘舵€併€? : "鍦板潃涓嶅锛屾鏌ユ湁娌℃湁鎶勯敊锛岃甯?https://銆?
+                    note = model.setRelay(text) ? "已保存，点下一步看状态。" : "地址不对，检查有没有抄错，要带 https://。"
                 }
             } else {
                 TaplyCard {
                     let relay = taplyRelayLabel(model)
                     let loop = taplyLoopbackLabel(model)
-                    TaplyRow(icon: "wifi", color: .blue, title: "杩滅▼杩炴帴",
+                    TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                              subtitle: taplyRelayHost(model),
-                             trailing: relay.0, trailingColor: relay.1) { note = "杩滅▼杩炴帴锛歕(relay.0)" }
+                             trailing: relay.0, trailingColor: relay.1) { note = "远程连接：\(relay.0)" }
                     Divider().padding(.leading, 42)
-                    TaplyRow(icon: "iphone", color: .green, title: "鎵嬫満鍥炵幆",
+                    TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                              subtitle: taplyLoopbackSubtitle(model),
-                             trailing: loop.0, trailingColor: loop.1) { note = "鎵嬫満鍥炵幆锛歕(loop.0)" }
+                             trailing: loop.0, trailingColor: loop.1) { note = "手机回环：\(loop.0)" }
                 }
-                Text("涓よ閮芥樉绀烘甯稿氨鏄帴濂戒簡銆傛病閫氭€庝箞鍔烇細绛変竴鍒嗛挓璁╁厤璐规湇鍔￠啋鏉ワ紝鍐嶅洖鏉ョ湅锛涜繕涓嶈灏辨牳瀵瑰～鍥炵殑缃戝潃鏈夋病鏈夋妱閿欍€?)
+                Text("两行都显示正常就是接好了。没通怎么办：等一分钟让免费服务醒来，再回来看；还不行就核对填回的网址有没有抄错。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
                 if step > 1 {
                     Button { step -= 1 } label: {
-                        Text("涓婁竴姝?).font(.body.weight(.semibold)).foregroundStyle(.blue)
+                        Text("上一步").font(.body.weight(.semibold)).foregroundStyle(.blue)
                             .frame(maxWidth: .infinity).frame(height: 50)
                             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
                     }
@@ -1689,7 +1760,7 @@ private struct TaplyDeployGuidePage: View {
                 Button {
                     if step < 4 { step += 1 } else { dismiss() }
                 } label: {
-                    Text(step < 4 ? "鍋氬畬浜嗭紝涓嬩竴姝? : "瀹屾垚")
+                    Text(step < 4 ? "做完了，下一步" : "完成")
                         .font(.body.weight(.semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 50)
                         .background(Color.blue, in: Capsule())
@@ -1718,18 +1789,18 @@ private struct TaplyDeployGuidePage: View {
 private struct TaplyHistoryPage: View {
     @State private var detail: TaplyDetail? = nil
     private let rows: [(String, Color, String, String, String, Color)] = [
-        ("message.fill", .green, "寰俊鍙戞秷鎭?, "绾?30 绉?, "宸插畬鎴?, .green),
-        ("fork.knife", .pink, "缇庡洟鐐瑰皬鐐掕倝鐩栨祰楗?, "鏈粯娆?, "鍋滀粯娆鹃〉", .orange),
-        ("car.fill", .blue, "楂樺痉鎵撹溅鍒拌強鍗庤嫅", "宸叉煡浠锋湭鍙溅", "宸叉煡浠?, .blue),
-        ("play.fill", .red, "鎶栭煶鐐硅禐", "绾㈠績宸茬‘璁?, "宸插畬鎴?, .green),
-        ("cart.fill", .orange, "鎷煎澶氫拱鎶撶粧琛?, "鏈笅鍗?, "鍋滅‘璁ら〉", .orange),
-        ("magnifyingglass", .gray, "寰俊鎼滃皬绋嬪簭", "宸叉墦寮€", "宸插畬鎴?, .green),
+        ("message.fill", .green, "微信发消息", "约 30 秒", "已完成", .green),
+        ("fork.knife", .pink, "美团点小炒肉盖浇饭", "未付款", "停付款页", .orange),
+        ("car.fill", .blue, "高德打车到菊华苑", "已查价未叫车", "已查价", .blue),
+        ("play.fill", .red, "抖音点赞", "红心已确认", "已完成", .green),
+        ("cart.fill", .orange, "拼多多买抓绒衣", "未下单", "停确认页", .orange),
+        ("magnifyingglass", .gray, "微信搜小程序", "已打开", "已完成", .green),
     ]
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "鎿嶄綔璁板綍", subtitle: "绀轰緥璁板綍 路 鐪熷疄璁板綍杩樻病鎺ラ€?)
+            TaplyHeader(title: "操作记录", subtitle: "示例记录 · 真实记录还没接通")
             HStack {
-                stat("6", "浠婂ぉ"); Spacer(); stat("3", "宸插畬鎴?); Spacer(); stat("2", "寰呯‘璁?)
+                stat("6", "今天"); Spacer(); stat("3", "已完成"); Spacer(); stat("2", "待确认")
             }
             .padding(.horizontal, 28).padding(.vertical, 14)
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20))
@@ -1739,11 +1810,11 @@ private struct TaplyHistoryPage: View {
                     TaplyRow(icon: row.0, color: row.1, title: row.2, subtitle: row.3,
                              trailing: row.4, trailingColor: row.5) {
                         detail = TaplyDetail(title: row.2,
-                            body: "杩欐槸绀轰緥璁板綍锛岀湡瀹炴搷浣滆褰曡繕娌℃帴閫氬埌杩欎竴椤点€傜姸鎬侊細\(row.4)锛圽(row.3)锛夈€傛帴閫氬悗杩欓噷浼氭樉绀虹湡瀹炲仛杩囩殑浜嬨€?)
+                            body: "这是示例记录，真实操作记录还没接通到这一页。状态：\(row.4)（\(row.3)）。接通后这里会显示真实做过的事。")
                     }
                 }
             }
-            Text("涓婇潰鐨勬暟瀛楀拰鏉＄洰閮芥槸绀轰緥锛屾帴閫氱湡瀹炶褰曞悗浼氭崲鎺夈€?)
+            Text("上面的数字和条目都是示例，接通真实记录后会换掉。")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .taplyDetailSheet(item: $detail)
@@ -1763,49 +1834,49 @@ private struct TaplyRecoveryPage: View {
     @State private var detail: TaplyDetail? = nil
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "鏂嚎鎭㈠", subtitle: "杩滅▼鍦ㄧ嚎锛屼笉绛変簬鍥炵幆閫?)
+            TaplyHeader(title: "断线恢复", subtitle: "远程在线，不等于回环通")
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
-                TaplyRow(icon: "wifi", color: .blue, title: "杩滅▼杩炴帴",
+                TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                          subtitle: taplyRelayHost(model),
                          trailing: relay.0, trailingColor: relay.1) {
-                    detail = TaplyDetail(title: "杩滅▼杩炴帴",
-                        body: "杩欐槸涓户鐨勭湡瀹炵姸鎬併€傝繙绋嬪湪绾垮彧璇存槑涓户閫氾紝涓嶇瓑浜庢墜鏈哄洖鐜€氾紝涓ゆ牱閮借鐪嬨€?)
+                    detail = TaplyDetail(title: "远程连接",
+                        body: "这是中继的真实状态。远程在线只说明中继通，不等于手机回环通，两样都要看。")
                 }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "iphone", color: .green, title: "鎵嬫満鍥炵幆",
+                TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                          subtitle: taplyLoopbackSubtitle(model),
                          trailing: loop.0, trailingColor: loop.1) {
-                    detail = TaplyDetail(title: "鎵嬫満鍥炵幆",
-                        body: "鍥炵幆閫氭墠鑳借灞忓拰鐐规寜銆傛病閫氭椂鍏堟寜涓嬮潰鎭㈠涓夋鍋氾細浼氳瘽鍏冲紑銆佸瘑鐮侀┈涓婅緭銆佺ǔ浣忕綉缁溿€?)
+                    detail = TaplyDetail(title: "手机回环",
+                        body: "回环通才能读屏和点按。没通时先按下面恢复三步做：会话关开、密码马上输、稳住网络。")
                 }
             }
-            Text("鎭㈠涓夋").font(.headline)
+            Text("恢复三步").font(.headline)
             TaplyCard {
-                step(1, "浼氳瘽鍏虫帀鍐嶆墦寮€", "娓呮帀瀵嗙爜瓒呮椂鏍囪")
+                step(1, "会话关掉再打开", "清掉密码超时标记")
                 Divider().padding(.leading, 42)
-                step(2, "瀵嗙爜妗嗗嚭鏉ラ┈涓婅緭", "閿佸睆瀵嗙爜锛屽埆绛夊畠娑堝け")
+                step(2, "密码框出来马上输", "锁屏密码，别等它消失")
                 Divider().padding(.leading, 42)
-                step(3, "绋充綇缃戠粶", "Wi-Fi 鍜岃渹绐濆埆鏉ュ洖鍒?)
+                step(3, "稳住网络", "Wi-Fi 和蜂窝别来回切")
             }
             TaplyCard {
-                TaplyRow(icon: "stethoscope", color: .gray, title: "杩炴帴妫€鏌?,
-                         subtitle: "鐪嬭繙绋嬩笌鍥炵幆鐪熷疄鐘舵€?) {
+                TaplyRow(icon: "stethoscope", color: .gray, title: "连接检查",
+                         subtitle: "看远程与回环真实状态") {
                     let relay = taplyRelayLabel(model)
                     let loop = taplyLoopbackLabel(model)
-                    detail = TaplyDetail(title: "杩炴帴妫€鏌?,
-                        body: "杩滅▼杩炴帴锛歕(relay.0)锛圽(taplyRelayHost(model))锛夈€傛墜鏈哄洖鐜細\(loop.0)锛孿(taplyLoopbackSubtitle(model))銆備袱鏍烽兘姝ｅ父鎵嶈兘鎿嶄綔鎵嬫満锛涜繙绋嬫甯稿洖鐜笉閫氾紝鍏堝紑灏忕伀绠洖鐜矾鐢憋紝鍐嶅叧寮€浼氳瘽銆?)
+                    detail = TaplyDetail(title: "连接检查",
+                        body: "远程连接：\(relay.0)（\(taplyRelayHost(model))）。手机回环：\(loop.0)，\(taplyLoopbackSubtitle(model))。两样都正常才能操作手机；远程正常回环不通，先开小火箭回环路由，再关开会话。")
                 }
             }
-            Text("鎭㈠涓嶄簡灏辨潃鎺夐噸寮€ Taply 鍐嶈瘯")
+            Text("恢复不了就杀掉重开 Taply 再试")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .taplyDetailSheet(item: $detail)
     }
     private func step(_ n: Int, _ title: String, _ subtitle: String) -> some View {
         Button {
-            detail = TaplyDetail(title: title, body: subtitle + "銆傚仛瀹岃繖姝ュ啀璇曚竴娆℃搷浣滐紝杩樹笉琛屽氨鏉€鎺夐噸寮€ Taply銆?)
+            detail = TaplyDetail(title: title, body: subtitle + "。做完这步再试一次操作，还不行就杀掉重开 Taply。")
         } label: {
         HStack(spacing: 12) {
             Text("\(n)").font(.body.weight(.bold)).foregroundStyle(.blue)
@@ -1839,17 +1910,17 @@ enum TaplyRoute {
 
 enum TaplyTaskRouter {
     private static let siriKeywords = [
-        "鎵撶數璇?, "鎷ㄦ墦", "鍛煎彨", "鍙戞秷鎭?, "鍙戠煭淇?, "鍙戝井淇?,
-        "闂归挓", "鎻愰啋鎴?, "瀹氭椂鎻愰啋", "鏌ュぉ姘?, "澶╂皵鎬庝箞鏍?,
+        "打电话", "拨打", "呼叫", "发消息", "发短信", "发微信",
+        "闹钟", "提醒我", "定时提醒", "查天气", "天气怎么样",
     ]
     private static let taplyKeywords = [
-        "澶栧崠", "姣斾环", "鎵撹溅", "閫夎溅鍨?, "鍙戝皬璇?, "鍙戠珷鑺?,
-        "鍥㈣喘", "涔?, "涓嬪崟", "浠樻", "璇勮", "鐐硅禐",
+        "外卖", "比价", "打车", "选车型", "发小说", "发章节",
+        "团购", "买", "下单", "付款", "评论", "点赞",
     ]
 
     /// Classify one user request. When the fast lane is off, everything is Taply.
-    /// Complex keywords win over simple ones (e.g. "鎵撹溅" contains no simple match,
-    /// but "鍙戞秷鎭棶澶栧崠鍒颁簡鍚? still needs the screen).
+    /// Complex keywords win over simple ones (e.g. "打车" contains no simple match,
+    /// but "发消息问外卖到了吗" still needs the screen).
     static func route(for text: String, siriFastLaneEnabled: Bool) -> TaplyRoute {
         guard siriFastLaneEnabled else { return .taply }
         if taplyKeywords.contains(where: { text.contains($0) }) { return .taply }
@@ -1860,35 +1931,77 @@ enum TaplyTaskRouter {
 
 
 private struct TaplyModelSettingsCard: View {
-    @AppStorage("taplyExecutor") private var executor = "褰撳墠妯″瀷"
-    @State private var modelKey = TaplyKeychain.read()
+    // Wired back to the original Poki model layer 2026-12-14: provider +
+    // key go through ModelKeys (the same store the engine reads), not a
+    // Taply-only keychain slot nothing consumed.
+    @AppStorage("taplyExecutor") private var executor = "当前模型"
+    @State private var provider: ModelProvider = ModelKeys.selectedProvider
+    @State private var modelKey = ""
     @State private var showKey = false
+    @State private var status = ""
+    private var keyProviders: [ModelProvider] {
+        ModelProvider.allCases.filter { !$0.signsIn && $0 != .custom }
+    }
     var body: some View {
         TaplyCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("鎵ц鏂?).font(.body.weight(.semibold))
-                Picker("鎵ц鏂?, selection: $executor) {
+                Text("执行方").font(.body.weight(.semibold))
+                Picker("执行方", selection: $executor) {
                     Text("Muse").tag("Muse")
-                    Text("App 閲岄厤缃殑妯″瀷").tag("App 閲岄厤缃殑妯″瀷")
+                    Text("App 里配置的模型").tag("App 里配置的模型")
                 }
-                TextField("鎵ц鏂瑰悕绉?, text: $executor)
-                    .textFieldStyle(.roundedBorder)
-                Text("妯″瀷瀵嗛挜").font(.body.weight(.semibold))
+                Text("模型服务").font(.body.weight(.semibold))
+                Picker("模型服务", selection: $provider) {
+                    ForEach(keyProviders) { p in
+                        Text(p.name).tag(p)
+                    }
+                }
+                .onChange(of: provider) {
+                    ModelKeys.selectedProvider = provider
+                    modelKey = ""
+                    status = ModelKeys.hasKey(provider)
+                        ? "\(provider.name) 已有密钥，当前模型 \(ModelKeys.selectedModelName)"
+                        : "\(provider.name) 还没填密钥"
+                }
+                Text("模型密钥").font(.body.weight(.semibold))
                 HStack(spacing: 10) {
                     if showKey {
-                        TextField("妯″瀷瀵嗛挜", text: $modelKey)
+                        TextField(provider.keyPrompt, text: $modelKey)
                     } else {
-                        SecureField("妯″瀷瀵嗛挜", text: $modelKey)
+                        SecureField(provider.keyPrompt, text: $modelKey)
                     }
-                    Button(showKey ? "闅愯棌" : "鏄剧ず") { showKey.toggle() }
+                    Button(showKey ? "隐藏" : "显示") { showKey.toggle() }
                         .font(.subheadline)
                 }
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: modelKey) { TaplyKeychain.save(modelKey) }
-                Text("瀵嗛挜鍙瓨鏈満閽ュ寵涓诧紝涓嶄笂浼犮€?)
+                Button("保存密钥并启用 \(provider.name)") {
+                    let key = modelKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !key.isEmpty else { status = "先填密钥再保存"; return }
+                    do {
+                        try ModelKeys.save(key, for: provider)
+                        ModelKeys.selectedProvider = provider
+                        executor = "App 里配置的模型"
+                        modelKey = ""
+                        status = "已保存，当前模型 \(ModelKeys.selectedModelName)"
+                    } catch {
+                        status = "保存失败：\(error.localizedDescription)"
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                if !status.isEmpty {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("密钥只存本机钥匙串，不上传。ChatGPT 账号登录和自定义接口还没接进这个页面。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .padding(.vertical, 12)
+        }
+        .onAppear {
+            provider = ModelKeys.selectedProvider.signsIn || ModelKeys.selectedProvider == .custom
+                ? .openai : ModelKeys.selectedProvider
+            status = ModelKeys.hasKey(provider)
+                ? "\(provider.name) 已有密钥，当前模型 \(ModelKeys.selectedModelName)"
+                : "\(provider.name) 还没填密钥"
         }
     }
 }
@@ -1896,7 +2009,7 @@ private struct TaplyModelSettingsCard: View {
 private struct TaplyModelSettingsPage: View {
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "妯″瀷璁剧疆", subtitle: "閫夋嫨鎵ц鏂癸紝濉綘鐨勬ā鍨嬪瘑閽?)
+            TaplyHeader(title: "模型设置", subtitle: "选择执行方，填你的模型密钥")
             TaplyModelSettingsCard()
         }
     }
@@ -1915,7 +2028,7 @@ private struct TaplySettingsPage: View {
     @Environment(AppModel.self) private var model
     @AppStorage("taplySiriFastLane") private var siriFastLane = true
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
-    @AppStorage("taplyExecutor") private var executor = "褰撳墠妯″瀷"
+    @AppStorage("taplyExecutor") private var executor = "当前模型"
     @State private var detail: TaplyDetail? = nil
     @State private var showConnection = false
     @State private var showExpiry = false
@@ -1927,80 +2040,80 @@ private struct TaplySettingsPage: View {
 
     var body: some View {
         TaplyPage {
-            // 杩炴帴缁? status / remote / loopback / pairing / deploy /
+            // 连接组: status / remote / loopback / pairing / deploy /
             // recovery / signature. Connection is connection.
             VStack(alignment: .leading, spacing: 8) {
-                TaplySectionHeader(title: "杩炴帴")
+                TaplySectionHeader(title: "连接")
                 TaplyCard {
-                    let connected = taplyRelayLabel(model).0 == "鍦ㄧ嚎"
-                        && taplyLoopbackLabel(model).0 == "宸查€?
+                    let connected = taplyRelayLabel(model).0 == "在线"
+                        && taplyLoopbackLabel(model).0 == "已通"
                     let relay = taplyRelayLabel(model)
                     let loop = taplyLoopbackLabel(model)
                     TaplyRow(icon: "checkmark.circle.fill",
                              color: connected ? .green : .orange,
-                             title: connected ? "宸茶繛鎺? : "杩樻病杩炰笂",
-                             trailing: connected ? "鍦ㄧ嚎" : "妫€鏌?,
+                             title: connected ? "已连接" : "还没连上",
+                             trailing: connected ? "在线" : "检查",
                              trailingColor: connected ? .green : .orange) { showConnection = true }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "wifi", color: .blue, title: "杩滅▼杩炴帴",
+                    TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                              subtitle: taplyRelayHost(model),
                              trailing: relay.0, trailingColor: relay.1) { showConnection = true }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "iphone", color: .green, title: "鎵嬫満鍥炵幆",
+                    TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                              subtitle: taplyLoopbackSubtitle(model),
                              trailing: loop.0, trailingColor: loop.1) { showConnection = true }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "link", color: .indigo, title: "杩炴帴涓庨厤瀵?) { showConnection = true }
+                    TaplyRow(icon: "link", color: .indigo, title: "连接与配对") { showConnection = true }
                     Divider().padding(.leading, 44)
                     TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
-                             title: "閮ㄧ讲鑷繁鐨勪腑缁?) { showDeploy = true }
+                             title: "部署自己的中继") { showDeploy = true }
                     Divider().padding(.leading, 44)
                     TaplyRow(icon: "arrow.uturn.backward.circle.fill", color: .orange,
-                             title: "鏂嚎鎭㈠") { showRecovery = true }
+                             title: "断线恢复") { showRecovery = true }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "bell.fill", color: .red, title: "绛惧悕鍓╀綑",
-                             trailing: "璁剧疆", trailingColor: .blue) { showExpiry = true }
+                    TaplyRow(icon: "bell.fill", color: .red, title: "签名剩余",
+                             trailing: "设置", trailingColor: .blue) { showExpiry = true }
                 }
             }
-            // 閰嶇疆缁? model / approval / security / Siri / preferred /
+            // 配置组: model / approval / security / Siri / preferred /
             // completion. Configuration is configuration.
             VStack(alignment: .leading, spacing: 8) {
-                TaplySectionHeader(title: "閰嶇疆")
+                TaplySectionHeader(title: "配置")
                 TaplyCard {
-                    TaplyRow(icon: "sparkles", color: .purple, title: "妯″瀷璁剧疆",
-                             subtitle: executor.isEmpty ? nil : "褰撳墠锛歕(executor)") {
+                    TaplyRow(icon: "sparkles", color: .purple, title: "模型设置",
+                             subtitle: executor.isEmpty ? nil : "当前：\(executor)") {
                         showModel = true
                     }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "shield.fill", color: .green, title: "鎵瑰噯闂搁棬",
-                             trailing: "寮€", trailingColor: .green) {
-                        detail = TaplyDetail(title: "鎵瑰噯闂搁棬",
-                            body: "鍙戦€佹秷鎭€佷粯娆捐繖绫诲姩浣滐紝鎵ц鍓嶅厛鍦ㄨ亰澶╅噷绛変綘鎵瑰噯锛屾病鎵瑰噯涓嶆墽琛屻€傝繖涓椄闂ㄤ笉鑳藉叧銆?)
+                    TaplyRow(icon: "shield.fill", color: .green, title: "批准闸门",
+                             trailing: "开", trailingColor: .green) {
+                        detail = TaplyDetail(title: "批准闸门",
+                            body: "发送消息、付款这类动作，执行前先在聊天里等你批准，没批准不执行。这个闸门不能关。")
                     }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "lock.shield.fill", color: .green, title: "瀹夊叏璇存槑") {
-                        detail = TaplyDetail(title: "瀹夊叏璇存槑",
-                            body: "閿佸睆鍜屼粯娆鹃』浣犵‘璁わ紱鍙戦€佸拰浠樻鍏堢粡浣犳壒鍑嗭紱浣犲湪鑱婂ぉ鐣岄潰鏃朵笉鎿嶄綔鎵嬫満锛屼綘璇村紑濮嬫墠鍔ㄣ€?)
+                    TaplyRow(icon: "lock.shield.fill", color: .green, title: "安全说明") {
+                        detail = TaplyDetail(title: "安全说明",
+                            body: "锁屏和付款须你确认；发送和付款先经你批准；你在聊天界面时不操作手机，你说开始才动。")
                     }
                     Divider().padding(.leading, 44)
                     toggleRow(icon: "bolt.fill", color: .purple,
-                              title: "Siri 蹇€熼€氶亾", isOn: $siriFastLane)
+                              title: "Siri 快速通道", isOn: $siriFastLane)
                     Divider().padding(.leading, 44)
                     TaplyRow(icon: "star.fill", color: .orange,
-                             title: "甯哥敤杞欢浼橀€?) { showPreferred = true }
+                             title: "常用软件优选") { showPreferred = true }
                     Divider().padding(.leading, 44)
                     toggleRow(icon: "checkmark.circle.fill", color: .teal,
-                              title: "瀹屾垚鎻愮ず", isOn: $completionPrompt)
+                              title: "完成提示", isOn: $completionPrompt)
                 }
             }
-            // 璁板綍缁? history / version.
+            // 记录组: history / version.
             VStack(alignment: .leading, spacing: 8) {
-                TaplySectionHeader(title: "璁板綍")
+                TaplySectionHeader(title: "记录")
                 TaplyCard {
                     TaplyRow(icon: "clock.fill", color: .gray,
-                             title: "鎿嶄綔璁板綍") { showHistory = true }
+                             title: "操作记录") { showHistory = true }
                     Divider().padding(.leading, 44)
-                    TaplyRow(icon: "info.circle.fill", color: .gray, title: "鐗堟湰",
+                    TaplyRow(icon: "info.circle.fill", color: .gray, title: "版本",
                              trailing: taplyVersionText, trailingColor: .secondary)
                 }
             }
@@ -2040,19 +2153,19 @@ private struct TaplyExpiryPage: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "绛惧悕鍒版湡鎻愰啋", subtitle: "7 澶╃画绛撅紝鎻愬墠鎻愰啋浣?)
+            TaplyHeader(title: "签名到期提醒", subtitle: "7 天续签，提前提醒你")
             TaplyCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    Toggle("鍒版湡鍓嶆彁閱掓垜", isOn: $reminderOn)
-                    DatePicker("绛惧悕鍒版湡鏃?, selection: $expiryDate,
+                    Toggle("到期前提醒我", isOn: $reminderOn)
+                    DatePicker("签名到期日", selection: $expiryDate,
                                displayedComponents: [.date, .hourAndMinute])
                         .environment(\.locale, Locale(identifier: "zh_CN"))
-                    Picker("鎻愬墠鍑犲ぉ鎻愰啋", selection: $advanceDays) {
-                        Text("鎻愬墠1澶?).tag(1)
-                        Text("鎻愬墠2澶?).tag(2)
-                        Text("鎻愬墠3澶?).tag(3)
+                    Picker("提前几天提醒", selection: $advanceDays) {
+                        Text("提前1天").tag(1)
+                        Text("提前2天").tag(2)
+                        Text("提前3天").tag(3)
                     }
-                    Text("淇濆瓨鍚庢寜鏈湴閫氱煡鎻愰啋銆傚埌鏈熷墠杩炵數鑴戦噸瑁呯画绛撅紱閫氱煡鏉冮檺娌″厑璁稿氨涓嶄細鍝嶏紝鍙湪绯荤粺璁剧疆鎵撳紑 Taply 閫氱煡銆?)
+                    Text("保存后按本地通知提醒。到期前连电脑重装续签；通知权限没允许就不会响，可在系统设置打开 Taply 通知。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if !savedNote.isEmpty {
                         Text(savedNote).font(.footnote.weight(.semibold))
@@ -2061,7 +2174,7 @@ private struct TaplyExpiryPage: View {
                 }
                 .padding(.vertical, 14)
             }
-            TaplyBlackButton(title: "淇濆瓨鎻愰啋") { save() }
+            TaplyBlackButton(title: "保存提醒") { save() }
         }
         .onAppear {
             if let date = ISO8601DateFormatter().date(from: expiryISO) {
@@ -2073,44 +2186,44 @@ private struct TaplyExpiryPage: View {
         expiryISO = ISO8601DateFormatter().string(from: expiryDate)
         if reminderOn {
             let fire = expiryDate.addingTimeInterval(-Double(advanceDays) * 86400)
-            TaplyTaskNotifications.schedule(id: "expiry", title: "Taply 绛惧悕蹇埌鏈?,
-                                            mode: "鍒扮偣鎻愰啋鎴?, date: fire)
+            TaplyTaskNotifications.schedule(id: "expiry", title: "Taply 签名快到期",
+                                            mode: "到点提醒我", date: fire)
             let f = DateFormatter()
             f.locale = Locale(identifier: "zh_CN")
-            f.dateFormat = "M鏈坉鏃?HH:mm"
-            savedNote = "宸蹭繚瀛橈紝\(f.string(from: fire)) 鎻愰啋浣犵画绛俱€?
+            f.dateFormat = "M月d日 HH:mm"
+            savedNote = "已保存，\(f.string(from: fire)) 提醒你续签。"
         } else {
             TaplyTaskNotifications.cancel(id: "expiry")
-            savedNote = "宸蹭繚瀛橈紝鎻愰啋宸插叧銆?
+            savedNote = "已保存，提醒已关。"
         }
     }
 }
 
 private struct TaplyPreferredPage: View {
     private let groups: [(String, String, Color, [String], String)] = [
-        ("璐墿", "cart.fill", .orange, ["鎷煎澶?, "娣樺疂", "浜笢", "闂查奔"], "鎷煎澶?),
-        ("鎵撹溅鍑鸿", "car.fill", .blue, ["楂樺痉鎵撹溅", "婊存淮", "鍝堝暟"], "楂樺痉鎵撹溅"),
-        ("鍦板浘瀵艰埅", "map.fill", .green, ["楂樺痉鍦板浘", "鑻规灉鍦板浘"], "楂樺痉鍦板浘"),
-        ("澶栧崠缇庨", "fork.knife", .pink, ["缇庡洟澶栧崠", "澶т紬鐐硅瘎", "娣樺疂闂喘"], "缇庡洟澶栧崠"),
-        ("鏃呰閰掑簵", "airplane", .teal, ["鎼虹▼", "椋炵尓", "12306"], ""),
-        ("瑙嗛", "play.fill", .red, ["鎶栭煶", "鍝斿摡鍝斿摡", "蹇墜"], ""),
-        ("闊充箰", "music.note", .purple, ["Spotify", "缃戞槗浜戦煶涔?, "QQ闊充箰"], ""),
-        ("绀句氦鑱婂ぉ", "message.fill", .green, ["寰俊", "QQ"], "寰俊"),
-        ("鏀粯", "creditcard.fill", .blue, ["鏀粯瀹?, "寰俊鏀粯"], ""),
-        ("蹇€掔墿娴?, "shippingbox.fill", .brown, ["鑿滈笩", "椤轰赴"], ""),
+        ("购物", "cart.fill", .orange, ["拼多多", "淘宝", "京东", "闲鱼"], "拼多多"),
+        ("打车出行", "car.fill", .blue, ["高德打车", "滴滴", "哈啰"], "高德打车"),
+        ("地图导航", "map.fill", .green, ["高德地图", "苹果地图"], "高德地图"),
+        ("外卖美食", "fork.knife", .pink, ["美团外卖", "大众点评", "淘宝闪购"], "美团外卖"),
+        ("旅行酒店", "airplane", .teal, ["携程", "飞猪", "12306"], ""),
+        ("视频", "play.fill", .red, ["抖音", "哔哩哔哩", "快手"], ""),
+        ("音乐", "music.note", .purple, ["Spotify", "网易云音乐", "QQ音乐"], ""),
+        ("社交聊天", "message.fill", .green, ["微信", "QQ"], "微信"),
+        ("支付", "creditcard.fill", .blue, ["支付宝", "微信支付"], ""),
+        ("快递物流", "shippingbox.fill", .brown, ["菜鸟", "顺丰"], ""),
     ]
     @AppStorage("taplyPreferredApps") private var storedChosen = ""
     @State private var chosen: [String: String] = [:]
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "甯哥敤杞欢浼橀€?, subtitle: "鍚岀被榛樿鎸夊枩濂介€夛紝涓嶇敤姣忔闂?)
+            TaplyHeader(title: "常用软件优选", subtitle: "同类默认按喜好选，不用每次问")
             ForEach(groups, id: \.0) { group in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: group.1).foregroundStyle(group.2)
                         Text(group.0).font(.headline)
                         if selected(group).isEmpty {
-                            Text("鏈€?).font(.footnote).foregroundStyle(.secondary)
+                            Text("未选").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     FlowChips(options: group.3, selected: selected(group)) {
@@ -2119,7 +2232,7 @@ private struct TaplyPreferredPage: View {
                     }
                 }
             }
-            Text("閫夋嫨浼氫繚瀛樺湪杩欓儴鎵嬫満閲屻€傛病瑁呮垨鎵撲笉寮€锛屽厛闂垜锛屼笉榛橀粯鎹㈠埆鐨?)
+            Text("选择会保存在这部手机里。没装或打不开，先问我，不默默换别的")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .onAppear { loadChosen() }
@@ -2182,13 +2295,13 @@ struct TaplyApprovalView: View {
             Text(title).font(.title2.weight(.bold))
             Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
             Text(amount).font(.system(size: 40, weight: .bold)).monospacedDigit()
-            TaplyBlackButton(title: "鎵瑰噯浠樻", action: approve)
+            TaplyBlackButton(title: "批准付款", action: approve)
             Button(action: reject) {
-                Text("鎷掔粷").font(.body.weight(.semibold)).foregroundStyle(.red)
+                Text("拒绝").font(.body.weight(.semibold)).foregroundStyle(.red)
                     .frame(maxWidth: .infinity).frame(height: 50)
                     .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
             }
-            Text("鏈壒鍑嗛浂鎵ц 路 鍙戦€佸拰浠樻閮借蛋杩欓亾闂搁棬")
+            Text("未批准零执行 · 发送和付款都走这道闸门")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
