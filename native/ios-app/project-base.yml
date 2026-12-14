@@ -134,6 +134,11 @@ targets:
       path: Poki/Poki.entitlements
       properties:
         com.apple.security.application-groups: [$(POKI_APP_GROUP)]
+        # Time Sensitive Notifications: task reminders break through Focus /
+        # Scheduled Summary. Self-service capability, no Apple approval.
+        # The signer keeps it only if the provisioning profile carries it;
+        # otherwise it is dropped and notifications degrade to .active.
+        com.apple.developer.usernotifications.time-sensitive: true
     dependencies:
       - target: PokiWidgets
       - package: PokiCore
