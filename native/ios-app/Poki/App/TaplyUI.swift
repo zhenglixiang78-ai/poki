@@ -1170,15 +1170,12 @@ private enum TaplyTaskNotifications {
                         f.dateFormat = "HH:mm:ss"
                         return "，Taply最近送达\(f.string(from: date))"
                     } ?? ""
-                    let summary = settings.scheduledSummarySetting == .enabled
-                        ? "定时摘要开(会攒着不弹)" : "定时摘要\(settingText(settings.scheduledSummarySetting))"
                     let text = "诊断：授权\(statusText(settings.authorizationStatus))"
                         + " · 横幅\(settingText(settings.alertSetting))"
                         + " · 锁屏\(settingText(settings.lockScreenSetting))"
                         + " · 通知中心\(settingText(settings.notificationCenterSetting))"
                         + " · 声音\(settingText(settings.soundSetting))"
                         + " · 优先显示\(settingText(settings.timeSensitiveSetting))"
-                        + " · \(summary)"
                         + " · 待发\(pending.count)条(Taply \(mine.count)条\(next))"
                         + " · 已送达\(delivered.count)条(Taply \(mineDelivered.count)条\(lastDelivered))"
                     DispatchQueue.main.async { completion(text) }
