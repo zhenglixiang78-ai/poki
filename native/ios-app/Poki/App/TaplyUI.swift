@@ -4,6 +4,8 @@ import UserNotifications
 import PhotosUI
 import UniformTypeIdentifiers
 import Security
+import Speech
+import AVFoundation
 
 // Taply UI v1 — design finalized 2026-12-13 (v13 set + approval v15 + history v14).
 // Left-aligned text, no checkmark on selected chips, iOS Settings-style colored icon tiles,
@@ -35,17 +37,71 @@ import Security
 struct TaplyTabView: View {
     // No callbacks into the original app's pages: every surface is Taply's own.
     @State private var tab = 0
-    var body: some View {
-        // Home merged into Settings (user 2026-12-14): three tabs only.
-        TabView(selection: $tab) {
-            TaplyCommandPage(isTab: true)
-                .tabItem { Image(systemName: "message.fill").accessibilityLabel("聊天") }.tag(0)
-            TaplyTasksPage()
-                .tabItem { Image(systemName: "list.bullet").accessibilityLabel("任务") }.tag(1)
-            TaplySettingsPage()
-                .tabItem { Image(systemName: "gearshape").accessibilityLabel("设置") }.tag(2)
+    @Environment(\.scenePhase) private var scenePhase
+    // Clear the icon badge whenever Taply opens / returns to foreground,
+    // so a delivered reminder's red dot never lingers after it's seen.
+    private func clearBadge() {
+        UNUserNotificationCenter.current().setBadgeCount(0)
+    }
+    // Custom tab bar instead of TabView (user 2026-12-14): the system tab
+    // bar sits behind the keyboard, so after chatting there was no way back
+    // to tasks/settings. A bar inside the VStack rides up with the keyboard
+    // safe area and stays visible and tappable above the keyboard. Pages
+    // stay alive in a ZStack so chat draft / scroll state survive switches.
+    private func tabButton(_ index: Int, _ icon: String, _ label: String) -> some View {
+        Button { tab = index } label: {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(tab == index ? Color.blue : Color.primary)
+                .frame(maxWidth: .infinity).frame(height: 52)
+                .background(tab == index ? Color(.systemGray5) : Color.clear,
+                            in: Capsule())
+                .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(tab == index ? [.isSelected] : [])
+    }
+
+    var body: some View {
+        // Home merged into Settings (user 2026-12-14): three tabs only,
+        // icons only, chat first and open by default.
+        VStack(spacing: 0) {
+            ZStack {
+                TaplyCommandPage(isTab: true)
+                    .opacity(tab == 0 ? 1 : 0)
+                    .allowsHitTesting(tab == 0)
+                    .accessibilityHidden(tab != 0)
+                TaplyTasksPage()
+                    .opacity(tab == 1 ? 1 : 0)
+                    .allowsHitTesting(tab == 1)
+                    .accessibilityHidden(tab != 1)
+                TaplySettingsPage()
+                    .opacity(tab == 2 ? 1 : 0)
+                    .allowsHitTesting(tab == 2)
+                    .accessibilityHidden(tab != 2)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            HStack(spacing: 4) {
+                tabButton(0, "message.fill", "聊天")
+                tabButton(1, "list.bullet", "任务")
+                tabButton(2, "gearshape", "设置")
+            }
+            .padding(4)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(Color.primary.opacity(0.08)))
+            .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+            .padding(.horizontal, 56)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+        }
+        .background(Color(.systemGroupedBackground))
         .tint(.blue)
+        .onAppear { clearBadge() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { clearBadge() }
+        }
     }
 }
 
@@ -70,8 +126,10 @@ private struct TaplyHeader: View {
 }
 
 // Final Taply dog (taply-icon-dog-refined-v2), embedded so the chat avatar
-// defaults to the dog even before any asset catalog change lands. A photo the
-// user picks is stored separately and wins; restoring clears it back to this.
+// defaults to the dog even before any asset catalog change lands. The V2
+// storage key deliberately ignores the legacy taplyAvatarData value (the old
+// Poki-bear / plane test photo), so upgrading restores the icon dog. A photo
+// picked from now on is stored under V2; restoring clears it back to this.
 private enum TaplyDefaultDogAvatar {
     private static let base64 =
         "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIj" +
@@ -207,7 +265,7 @@ private struct TaplyDogAvatar: View {
 
 private struct TaplyMascotPage: View {
     @AppStorage("taplyAppName") private var appName = "Taply"
-    @AppStorage("taplyAvatarData") private var avatarData = ""
+    @AppStorage("taplyAvatarDataV2") private var avatarData = ""
     @State private var pickerItem: PhotosPickerItem? = nil
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -241,10 +299,8 @@ private struct TaplyMascotPage: View {
                             .background(Color.blue,
                                         in: RoundedRectangle(cornerRadius: 16))
                     }
-                    if !avatarData.isEmpty {
-                        Button("恢复小狗头像") { avatarData = "" }
-                            .foregroundStyle(.red)
-                    }
+                    Button("恢复小狗头像") { avatarData = "" }
+                        .foregroundStyle(.red)
                     Text("名字和头像只改 App 里显示，桌面图标不变。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -648,14 +704,98 @@ private enum TaplyKeychain {
 //
 // Honest scope: commands typed here are saved on-device only. Execution still
 // happens through Muse in chat; other-app integration from this page is NOT
-// wired yet, and the page says so. Voice entry focuses the field so the user
-// can use the keyboard microphone for dictation.
+// wired yet, and the page says so. Voice entry is real dictation (Speech + AVAudioEngine,
+// zh-CN, on-device when supported); tap mic to start/stop.
+
+
+// Real on-device dictation for the chat mic button (not a focus-only fake):
+// tap to start listening, tap again to stop; transcript lands in the draft.
+@MainActor
+private final class TaplyDictation: ObservableObject {
+    @Published var isListening = false
+    @Published var status = ""
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var baseText = ""
+    var onTranscript: ((String) -> Void)?
+
+    func toggle(baseText: String) {
+        if isListening { stop(); return }
+        self.baseText = baseText
+        Task { await start() }
+    }
+
+    private func start() async {
+        status = ""
+        let micOK = await AVAudioApplication.shared.requestRecordPermission()
+        guard micOK else { status = "没给麦克风权限，去设置里打开再试。"; return }
+        let speechStatus = await withCheckedContinuation { cont in
+            SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
+        }
+        guard speechStatus == .authorized else {
+            status = "没给语音识别权限，去设置里打开再试。"; return
+        }
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
+            ?? SFSpeechRecognizer()
+        guard let recognizer, recognizer.isAvailable else {
+            status = "语音识别现在不可用，稍后再试。"; return
+        }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            let req = SFSpeechAudioBufferRecognitionRequest()
+            req.shouldReportPartialResults = true
+            if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+            request = req
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            input.removeTap(onBus: 0)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+                self?.request?.append(buffer)
+            }
+            engine.prepare()
+            try engine.start()
+            isListening = true
+            status = "正在听，再点一次麦克风停止。"
+            task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let result {
+                        let spoken = result.bestTranscription.formattedString
+                        let joined = self.baseText.isEmpty ? spoken
+                            : self.baseText + spoken
+                        self.onTranscript?(joined)
+                        if result.isFinal { self.stop() }
+                    }
+                    if error != nil, self.isListening { self.stop() }
+                }
+            }
+        } catch {
+            status = "听写没启动起来：\(error.localizedDescription)"
+            stop()
+        }
+    }
+
+    func stop() {
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        request?.endAudio()
+        task?.cancel()
+        request = nil
+        task = nil
+        isListening = false
+        if status.hasPrefix("正在听") { status = "" }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
 
 private struct TaplyCommandPage: View {
     var isTab: Bool = false
     @AppStorage("taplyCommands") private var stored = ""
     @AppStorage("taplyExecutor") private var executor = "当前模型"
-    @AppStorage("taplyAvatarData") private var avatarData = ""
+    @AppStorage("taplyAvatarDataV2") private var avatarData = ""
     @State private var draft = ""
     @State private var showMascot = false
     @State private var pendingApproval = false
@@ -663,6 +803,7 @@ private struct TaplyCommandPage: View {
     @State private var thumbnails: [UIImage] = []
     @State private var videoCount = 0
     @FocusState private var inputFocused: Bool
+    @StateObject private var dictation = TaplyDictation()
     @Environment(\.dismiss) private var dismiss
 
     private var commands: [String] {
@@ -696,6 +837,9 @@ private struct TaplyCommandPage: View {
                 if !isTab { Button("取消") { dismiss() } }
             }
             .padding(.top, 12).padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { inputFocused = false })
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -735,7 +879,7 @@ private struct TaplyCommandPage: View {
                             Text("这条消息涉及发送或付款：\(draft)")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             HStack(spacing: 12) {
-                                Button { pendingApproval = false } label: {
+                                Button { pendingApproval = false; inputFocused = false } label: {
                                     Text("拒绝").font(.body.weight(.semibold)).foregroundStyle(.red)
                                         .frame(maxWidth: .infinity).frame(height: 44)
                                         .background(Color(.systemBackground), in: Capsule())
@@ -771,8 +915,22 @@ private struct TaplyCommandPage: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 200, alignment: .top)
+                .contentShape(Rectangle())
             }
+            // Tap blank chat area / drag the list to put the keyboard away
+            // (user 2026-12-14); simultaneous so bubble menus and the
+            // approval buttons still receive their taps.
+            .scrollDismissesKeyboard(.interactively)
+            .simultaneousGesture(TapGesture().onEnded { inputFocused = false })
 
+            if !dictation.status.isEmpty {
+                Text(dictation.status)
+                    .font(.footnote)
+                    .foregroundStyle(dictation.isListening ? Color.red : Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 6)
+            }
             // Bottom bar: + photos/videos, input, voice, send.
             HStack(spacing: 10) {
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 9,
@@ -785,13 +943,20 @@ private struct TaplyCommandPage: View {
                     .lineLimit(1...3).focused($inputFocused)
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .background(Color(.systemGroupedBackground), in: Capsule())
-                Button { inputFocused = true } label: {
-                    Image(systemName: "mic.fill").font(.body.weight(.semibold))
-                        .foregroundStyle(.white).frame(width: 44, height: 44)
-                        .background(Color.blue, in: Circle())
-                }
-                .accessibilityLabel("语音输入，点键盘麦克风说话")
                 Button {
+                    dictation.onTranscript = { draft = $0 }
+                    dictation.toggle(baseText: draft)
+                } label: {
+                    Image(systemName: dictation.isListening ? "stop.fill" : "mic.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white).frame(width: 44, height: 44)
+                        .background(dictation.isListening ? Color.red : Color.blue, in: Circle())
+                }
+                .accessibilityLabel(dictation.isListening ? "停止听写" : "语音输入，点一下开始听写")
+                Button {
+                    // Sending always puts the keyboard away so the tab bar
+                    // is reachable again (user 2026-12-14).
+                    inputFocused = false
                     if sensitive { pendingApproval = true } else { save() }
                 } label: {
                     Image(systemName: "arrow.up").font(.body.weight(.bold))
@@ -806,6 +971,7 @@ private struct TaplyCommandPage: View {
         .background(Color(.systemBackground))
         .sheet(isPresented: $showMascot) { TaplyMascotPage() }
         .onChange(of: pickerItems) { loadAttachments() }
+        .onDisappear { dictation.stop() }
     }
 
     private func loadAttachments() {
@@ -826,6 +992,8 @@ private struct TaplyCommandPage: View {
     }
 
     private func save() {
+        inputFocused = false
+        dictation.stop()
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         var clean = text.replacingOccurrences(of: "\n", with: " ")
@@ -911,7 +1079,8 @@ private enum TaplyTaskNotifications {
                 ? "到点了。请解锁手机确认后，再由你在聊天页选的模型操作；锁屏后台不能自动点。"
                 : "到点了，这是你交代的提醒。"
             content.sound = .default
-            content.badge = 1
+            // No badge: user 2026-12-14 — red dot stayed on icon after opening.
+            content.badge = nil
             content.interruptionLevel = .timeSensitive
             content.threadIdentifier = "taply-tasks"
             content.relevanceScore = 1
