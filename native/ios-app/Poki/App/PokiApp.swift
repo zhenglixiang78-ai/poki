@@ -151,7 +151,7 @@ struct RootView: View {
     @State private var searchNavigation = ConversationSearchNavigation()
     private var searchJump: ConversationSearchJump? { searchNavigation.pending }
     /// The welcome is up, over everything (`FirstRunGuide`): after a fresh install or a new version.
-    @State private var welcome = FirstRun.due()
+    @State private var welcome: FirstRun.Kind? = nil // Taply: no original welcome/bear pages
     private var welcoming: Bool { welcome != nil }
     /// A setup step a link opened while the first run is up: it opens there.
     @State private var welcomeLink: SetupStep?
@@ -193,10 +193,9 @@ struct RootView: View {
     }
 
     private func openDetails(_ items: [any Hashable] = []) {
-        var next = NavigationPath()
-        for item in items { next.append(item) }
-        detailsPath = next
-        detailsOpen = true
+        // Taply: original profile/settings/configuration pages are deleted as
+        // surfaces. Pairing and signing live in Taply's own settings UI, so
+        // every legacy route into those pages is a no-op.
     }
 
     private var sessions: some View {
@@ -227,8 +226,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private func chatPage(split: Bool) -> some View {
-        TaplyTabView(openConnection: { openDetails([DetailsRoute.connection]) },
-                     openSettings: { openDetails() })
+        TaplyTabView()
         // Original chat kept below, unreachable in Taply v1.
         if false { ChatView(
             sharedDraft: $draft,
@@ -294,16 +292,10 @@ struct RootView: View {
             // the pages pushed over them under the system's bar.
             .softTopEdge()
             // Settings opens from the bottom of the conversations.
-            .environment(\.openPokiSettings, { openDetails() })
+            .environment(\.openPokiSettings, { })
             .environment(\.pokiDetailsOpen, detailsOpen)
             // Settings covers the whole screen on iPhone (ESP-469: nothing of the chat shows around it), with
             // its Close button; beside the list on iPad it stays a sheet at a page's width (ESP-376).
-            .fullScreenCover(isPresented: Binding(get: { detailsOpen && !showsSidebar }, set: { detailsOpen = $0 })) {
-                profilePage
-            }
-            .sheet(isPresented: Binding(get: { detailsOpen && showsSidebar }, set: { detailsOpen = $0 })) {
-                profilePage.presentationSizing(.page).presentationDragIndicator(.visible)
-            }
             .sheet(isPresented: $signingInForVoice, onDismiss: {
                 if resumeVoiceAfterSignIn {
                     resumeVoiceAfterSignIn = false
@@ -314,32 +306,6 @@ struct RootView: View {
             }
             .onChange(of: PokiEntry.shared.pending, initial: true) { takeEntry() }
             .onChange(of: scenePhase) { takeEntry() }
-    }
-
-    private var profilePage: some View {
-        PokiDetailsView(
-            openSetup: {
-                var next = NavigationPath()
-                next.append(DetailsRoute.connection)
-                detailsPath = next
-            },
-            openSession: { id, entryID in openRun(id, entryID: entryID) },
-            searchJump: searchJump,
-            onSearchJumpApplied: consumeSearchJump,
-            sessionStore: sessionStore,
-            path: $detailsPath
-        )
-        // Presented on its own, so it says the edge's style itself rather than counting on the
-        // presenting page's.
-        .softTopEdge()
-        // A Memory source is an internal navigation action, not an external app launch.
-        // Use the same handler as onOpenURL while keeping the presented Settings stack.
-        .environment(\.openURL, OpenURLAction { url in
-            guard url.scheme == "poki", url.host() == "session" else { return .systemAction }
-            open(link: url)
-            return .handled
-        })
-        .modifier(AutomationNotices())
     }
 
     var body: some View {
@@ -419,10 +385,10 @@ struct RootView: View {
         } message: { ask in
             Text("\(ask.client) is signing in through \(ask.connector) with callback destination \(ask.callback). Allow it only if you are connecting it yourself right now. It could then see your screen and act on this iPhone.")
         }
-        .alert("Poki Will Close to Finish the Update", isPresented: Binding(get: { model.signer.finishNotice }, set: { if !$0 { model.signer.finishNoticeAnswered() } })) {
+        .alert("Taply Will Close to Finish the Update", isPresented: Binding(get: { model.signer.finishNotice }, set: { if !$0 { model.signer.finishNoticeAnswered() } })) {
             Button("OK") { model.signer.finishNoticeAnswered() }
         } message: {
-            Text("The update is almost in. Poki will close to finish it. Open Poki again afterwards.")
+            Text("The update is almost in. Taply will close to finish it. Open Taply again afterwards.")
         }
         .modifier(AutomationNotices(enabled: !detailsOpen))
         .modifier(LoopbackPrompt(enabled: !detailsOpen && !welcoming && !renewAsk && model.signer.installMessage == nil))
@@ -738,18 +704,7 @@ struct RootView: View {
     }
 
     private func scheduleWhatsNewIfDue() {
-        guard whatsNewGate.beginSchedulingIfReady(
-            context: whatsNewGateContext,
-            isDue: { WhatsNew.isDueAtLaunch() }
-        ) else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(150))
-            guard whatsNewGate.commitIfStillReady(
-                context: whatsNewGateContext,
-                isDue: { WhatsNew.isDueAtLaunch() }
-            ) else { return }
-            whatsNewOpen = true
-        }
+        // Taply: no original What's New / bear pages.
     }
 }
 
