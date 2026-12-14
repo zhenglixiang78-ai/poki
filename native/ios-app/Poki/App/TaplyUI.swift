@@ -37,15 +37,14 @@ struct TaplyTabView: View {
     var openSettings: () -> Void
     @State private var tab = 0
     var body: some View {
+        // Home merged into Settings (user 2026-12-14): three tabs only.
         TabView(selection: $tab) {
-            TaplyHomePage(openConnection: openConnection, openCommand: { tab = 2 })
-                .tabItem { Label("主页", systemImage: "house") }.tag(0)
-            TaplyTasksPage()
-                .tabItem { Label("任务", systemImage: "list.bullet") }.tag(1)
             TaplyCommandPage(isTab: true)
-                .tabItem { Label("指令", systemImage: "mic.fill") }.tag(2)
+                .tabItem { Image(systemName: "message.fill").accessibilityLabel("聊天") }.tag(0)
+            TaplyTasksPage()
+                .tabItem { Image(systemName: "list.bullet").accessibilityLabel("任务") }.tag(1)
             TaplySettingsPage(openConnection: openConnection, openSettings: openSettings)
-                .tabItem { Label("设置", systemImage: "gearshape") }.tag(3)
+                .tabItem { Image(systemName: "gearshape").accessibilityLabel("设置") }.tag(2)
         }
         .tint(.blue)
     }
@@ -56,76 +55,22 @@ struct TaplyTabView: View {
 private struct TaplyHeader: View {
     let title: String
     let subtitle: String
-    var centeredMascot = false
+    // Sub-pages only. Home/tasks/settings headers were removed whole
+    // (user circled all three 2026-12-14); mascot lives only on command page.
     @AppStorage("taplyAppName") private var appName = "Taply"
-    @AppStorage("taplyAvatarData") private var avatarData = ""
-    @State private var showMascot = false
-
-    @ViewBuilder
-    private func mascotButton(size: CGFloat) -> some View {
-        Button { showMascot = true } label: {
-            ZStack {
-                Circle()
-                    .fill(Color.blue.gradient)
-                    .frame(width: size, height: size)
-                    .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
-                if let data = Data(base64Encoded: avatarData),
-                   let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: size, height: size)
-                        .clipShape(Circle())
-                } else {
-                    Image(systemName: "dog.fill")
-                        .font(.system(size: size * 0.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Image(systemName: "pawprint.fill")
-                        .font(.system(size: size * 0.21, weight: .bold))
-                        .foregroundStyle(.pink)
-                        .offset(x: size * 0.33, y: size * 0.33)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("改名字和头像")
-    }
 
     var body: some View {
-        Group {
-            if centeredMascot {
-                // Home: dog centered at top per design, tap to rename/avatar.
-                VStack(spacing: 10) {
-                    mascotButton(size: 84)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Circle().fill(Color.blue).frame(width: 8, height: 8)
-                            Text(appName).font(.headline).foregroundStyle(.blue)
-                        }
-                        Text(title).font(.system(size: 34, weight: .bold))
-                            .tracking(-0.5)
-                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Circle().fill(Color.blue).frame(width: 8, height: 8)
-                            Text(appName).font(.headline).foregroundStyle(.blue)
-                        }
-                        Text(title).font(.system(size: 34, weight: .bold))
-                            .tracking(-0.5)
-                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    mascotButton(size: 52)
-                }
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Circle().fill(Color.blue).frame(width: 8, height: 8)
+                Text(appName).font(.headline).foregroundStyle(.blue)
             }
+            Text(title).font(.system(size: 34, weight: .bold))
+                .tracking(-0.5)
+            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
-        .sheet(isPresented: $showMascot) { TaplyMascotPage() }
     }
 }
 
@@ -520,13 +465,13 @@ enum TaplyFastLane {
     }
 }
 
-// MARK: - Home
+// MARK: - Former home, merged into Settings top (user 2026-12-14)
 
-private struct TaplyHomePage: View {
+private struct TaplyHomeSection: View {
     @Environment(AppModel.self) private var model
     var openConnection: () -> Void
-    var openCommand: () -> Void = {}
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
+    @State private var showExpiry = false
     @State private var showRecovery = false
     @State private var showWatermarkPreview = false
     @State private var detail: TaplyDetail? = nil
@@ -534,8 +479,7 @@ private struct TaplyHomePage: View {
     @State private var showDeploy = false
     @AppStorage("taplyExecutor") private var executor = "当前模型"
     var body: some View {
-        TaplyPage {
-            TaplyHeader(title: "主页", subtitle: "当前模型正在待命，随时叫我", centeredMascot: true)
+        Group {
             TaplyCard {
                 let connected = taplyRelayLabel(model).0 == "正常"
                     && taplyLoopbackLabel(model).0 == "正常"
@@ -559,10 +503,7 @@ private struct TaplyHomePage: View {
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "bell.fill", color: .red, title: "签名剩余",
                          subtitle: "到期前提前提醒", trailing: "设置",
-                         trailingColor: .blue) {
-                    detail = TaplyDetail(title: "签名剩余",
-                        body: "免费签名 7 天一续。去设置页「签名到期提醒」填到期日，提前 1/2/3 天弹本地通知提醒你续签。")
-                }
+                         trailingColor: .blue) { showExpiry = true }
             }
             TaplyCard {
                 TaplyRow(icon: "shield.fill", color: .green, title: "批准闸门",
@@ -579,14 +520,11 @@ private struct TaplyHomePage: View {
                     .onTapGesture {
                         if completionPrompt { showWatermarkPreview = true } else {
                             detail = TaplyDetail(title: "完成提示",
-                                body: "完成提示现在是关的。去设置页打开「完成提示」开关，这里就能点预览。")
+                                body: "完成提示现在是关的。往下拉打开「完成提示」开关，这里就能点预览。")
                         }
                     }
             }
             TaplyCard {
-                TaplyRow(icon: "infinity", color: .blue, title: "连接配对",
-                         subtitle: "查看配对状态") { openConnection() }
-                Divider().padding(.leading, 42)
                 TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
                          title: "部署自己的中继",
                          subtitle: "一步一步引导你完成") { showDeploy = true }
@@ -606,6 +544,7 @@ private struct TaplyHomePage: View {
                          subtitle: "看最近做过什么") { showHistory = true }
             }
         }
+        .sheet(isPresented: $showExpiry) { TaplyExpiryPage() }
         .sheet(isPresented: $showRecovery) { TaplyRecoveryPage() }
         .sheet(isPresented: $showHistory) { TaplyHistoryPage() }
         .sheet(isPresented: $showDeploy) {
@@ -682,18 +621,18 @@ private struct TaplyCommandPage: View {
             VStack(spacing: 6) {
                 Button { showMascot = true } label: {
                     ZStack {
-                        Circle().fill(Color.blue.gradient).frame(width: 84, height: 84)
-                            .shadow(color: .blue.opacity(0.25), radius: 10, y: 4)
+                        Circle().fill(Color.blue.gradient).frame(width: 64, height: 64)
+                            .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
                         if let data = Data(base64Encoded: avatarData),
                            let image = UIImage(data: data) {
                             Image(uiImage: image).resizable().scaledToFill()
-                                .frame(width: 84, height: 84).clipShape(Circle())
+                                .frame(width: 64, height: 64).clipShape(Circle())
                         } else {
                             Image(systemName: "dog.fill")
-                                .font(.system(size: 40, weight: .semibold)).foregroundStyle(.white)
+                                .font(.system(size: 32, weight: .semibold)).foregroundStyle(.white)
                             Image(systemName: "pawprint.fill")
-                                .font(.system(size: 16, weight: .bold)).foregroundStyle(.pink)
-                                .offset(x: 26, y: 26)
+                                .font(.system(size: 13, weight: .bold)).foregroundStyle(.pink)
+                                .offset(x: 21, y: 21)
                         }
                     }
                 }
@@ -708,7 +647,7 @@ private struct TaplyCommandPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if commands.isEmpty {
-                        Text("说一句话交代它，指令会记在这里。")
+                        Text("说一句话交代它，聊天会记在这里。")
                             .font(.subheadline).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.top, 24)
@@ -740,7 +679,7 @@ private struct TaplyCommandPage: View {
                                 Image(systemName: "checkmark.shield.fill").foregroundStyle(.orange)
                                 Text("需要你批准").font(.headline)
                             }
-                            Text("这条指令涉及发送或付款：\(draft)")
+                            Text("这条消息涉及发送或付款：\(draft)")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             HStack(spacing: 12) {
                                 Button { pendingApproval = false } label: {
@@ -807,7 +746,7 @@ private struct TaplyCommandPage: View {
                         .background(draft.isEmpty ? Color.gray : Color.blue, in: Circle())
                 }
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel("发送指令")
+                .accessibilityLabel("发送消息")
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
         }
@@ -865,46 +804,143 @@ private struct TaplyCommandPage: View {
 // user unlocks and confirms in chat before anything operates).
 
 private enum TaplyTaskNotifications {
+    // Deep-fix 2026-12-14 (1-minute test still did not pop on device):
+    // 1. interruptionLevel .timeSensitive needs the time-sensitive
+    //    entitlement, which a free-account sideload does not carry; the
+    //    system can silently drop/downgrade such requests. Use .active.
+    // 2. removePending + add with the SAME identifier races: removal is
+    //    async and can cancel the just-added request. Every schedule now
+    //    uses a unique identifier, and old ones are removed first, with
+    //    the add happening only after the pending list is read back.
+    // 3. Delegate registration was fire-and-forget async, so a foreground
+    //    banner could arrive before willPresent existed. Register
+    //    synchronously on the main thread before scheduling.
+    // 4. Diagnostics surface authorization, alert/lock/sound settings,
+    //    pending count and the real add error on the tasks page.
     static func schedule(id: String, title: String, mode: String, date: Date,
                          completion: ((Bool, String) -> Void)? = nil) {
+        schedule(id: id, title: title, mode: mode,
+                 interval: date.timeIntervalSinceNow, completion: completion)
+    }
+
+    static func schedule(id: String, title: String, mode: String, interval rawInterval: TimeInterval,
+                         completion: ((Bool, String) -> Void)? = nil) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { ApprovalNotice.registerActions() }
+        } else {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { ApprovalNotice.registerActions() } }
+        }
         let center = UNUserNotificationCenter.current()
-        Task { @MainActor in ApprovalNotice.registerActions() } // foreground banner delegate
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
-            guard granted else {
-                DispatchQueue.main.async { completion?(false, "通知权限没开") }
+        center.getNotificationSettings { settings in
+            let status = settings.authorizationStatus
+            guard status == .authorized || status == .provisional || status == .ephemeral else {
+                if status == .notDetermined {
+                    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+                        if granted {
+                            schedule(id: id, title: title, mode: mode, interval: rawInterval, completion: completion)
+                        } else {
+                            DispatchQueue.main.async {
+                                completion?(false, "通知权限没开：\(error?.localizedDescription ?? "用户未允许")")
+                            }
+                        }
+                    }
+                } else {
+                    DispatchQueue.main.async { completion?(false, "通知权限状态：\(statusText(status))，请在系统设置打开") }
+                }
                 return
             }
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = mode == "到点自动操作"
-                ? "到点了。请解锁手机确认后，再由你在指令页选的模型操作；锁屏后台不能自动点。"
+                ? "到点了。请解锁手机确认后，再由你在聊天页选的模型操作；锁屏后台不能自动点。"
                 : "到点了，这是你交代的提醒。"
             content.sound = .default
-            content.interruptionLevel = .timeSensitive
-            // Time-interval trigger: calendar components dropped seconds, so a
-            // task set <60s ahead landed in the past and never fired.
-            let interval = max(1, date.timeIntervalSinceNow)
+            content.badge = 1
+            content.interruptionLevel = .active
+            content.threadIdentifier = "taply-tasks"
+            content.relevanceScore = 1
+            let interval = max(5, rawInterval)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-            let request = UNNotificationRequest(identifier: "taply-task-\(id)",
-                                                content: content, trigger: trigger)
-            center.removePendingNotificationRequests(withIdentifiers: ["taply-task-\(id)"])
-            center.add(request) { addError in
-                center.getPendingNotificationRequests { pending in
-                    let ok = addError == nil && pending.contains { $0.identifier == "taply-task-\(id)" }
-                    DispatchQueue.main.async {
-                        completion?(ok, ok ? "已排上，\(Int(interval))秒后响" : "排通知失败")
+            let identifier = "taply-task-\(id)-\(Int(Date().timeIntervalSince1970 * 1000))"
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+            // Remove older requests for this task first, then add, so the
+            // async removal can never cancel the new request.
+            center.getPendingNotificationRequests { pending in
+                let old = pending.map(\.identifier).filter {
+                    $0 == "taply-task-\(id)" || $0.hasPrefix("taply-task-\(id)-")
+                }
+                if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: old) }
+                center.add(request) { addError in
+                    center.getPendingNotificationRequests { after in
+                        let mine = after.filter { $0.identifier.hasPrefix("taply-task-") }
+                        let ok = addError == nil && after.contains { $0.identifier == identifier }
+                        DispatchQueue.main.async {
+                            if ok {
+                                completion?(true, "已排上，\(Int(interval))秒后响（待发\(mine.count)条）")
+                            } else {
+                                completion?(false, "排通知失败：\(addError?.localizedDescription ?? "回查不到这条")（待发\(mine.count)条）")
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
     static func scheduleTest(completion: @escaping (Bool, String) -> Void) {
         schedule(id: "test-1min", title: "Taply 测试提醒", mode: "到点提醒我",
-                 date: Date().addingTimeInterval(60), completion: completion)
+                 interval: 60, completion: completion)
     }
+
     static func cancel(id: String) {
-        UNUserNotificationCenter.current()
-            .removePendingNotificationRequests(withIdentifiers: ["taply-task-\(id)"])
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let ids = pending.map(\.identifier).filter {
+                $0 == "taply-task-\(id)" || $0.hasPrefix("taply-task-\(id)-")
+            }
+            if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
+        }
+    }
+
+    static func statusText(_ status: UNAuthorizationStatus) -> String {
+        switch status {
+        case .authorized: return "已授权"
+        case .denied: return "已拒绝"
+        case .notDetermined: return "未询问"
+        case .provisional: return "临时授权(静默)"
+        case .ephemeral: return "临时授权"
+        @unknown default: return "未知(\(status.rawValue))"
+        }
+    }
+
+    private static func settingText(_ setting: UNNotificationSetting) -> String {
+        switch setting {
+        case .enabled: return "开"
+        case .disabled: return "关"
+        case .notSupported: return "不支持"
+        @unknown default: return "未知"
+        }
+    }
+
+    static func diagnostics(completion: @escaping (String) -> Void) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            center.getPendingNotificationRequests { pending in
+                center.getDeliveredNotifications { delivered in
+                    let mine = pending.filter { $0.identifier.hasPrefix("taply-task-") }
+                    let next = mine.compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval }
+                        .min().map { "，最近一条约\(Int($0))秒后" } ?? ""
+                    let text = "诊断：授权\(statusText(settings.authorizationStatus))"
+                        + " · 横幅\(settingText(settings.alertSetting))"
+                        + " · 锁屏\(settingText(settings.lockScreenSetting))"
+                        + " · 通知中心\(settingText(settings.notificationCenterSetting))"
+                        + " · 声音\(settingText(settings.soundSetting))"
+                        + " · 待发\(pending.count)条(Taply \(mine.count)条\(next))"
+                        + " · 已送达\(delivered.count)条"
+                    DispatchQueue.main.async { completion(text) }
+                }
+            }
+        }
     }
 }
 
@@ -920,6 +956,7 @@ private struct TaplyTasksPage: View {
     @State private var formNote = ""
     @State private var formDate = Date().addingTimeInterval(3600)
     @State private var testNote = ""
+    @State private var diagNote = ""
 
     private let categories = ["拍P地块", "小说更新", "订机票查价", "旅游清单", "生活琐事"]
     private let modes = ["到点提醒我", "到点自动操作"]
@@ -947,7 +984,6 @@ private struct TaplyTasksPage: View {
 
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "任务", subtitle: "交代的事情汇总在这里，可加可改可删")
             TaplyCard {
                 TaplyRow(icon: "bell.fill", color: .red, title: "到点提醒",
                          subtitle: "本地通知已接通 · 设定日期时分后到点响",
@@ -973,7 +1009,8 @@ private struct TaplyTasksPage: View {
             Button {
                 testNote = "正在排测试提醒…"
                 TaplyTaskNotifications.scheduleTest { ok, note in
-                    testNote = ok ? "测试提醒已排上，60秒后弹。锁屏等它。" : note
+                    testNote = ok ? "测试提醒已排上，60秒后弹。锁屏等它。\(note)" : note
+                    TaplyTaskNotifications.diagnostics { diagNote = $0 }
                 }
             } label: {
                 Text("一分钟后测试提醒").font(.body.weight(.semibold)).foregroundStyle(.blue)
@@ -983,6 +1020,16 @@ private struct TaplyTasksPage: View {
             if !testNote.isEmpty {
                 Text(testNote).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
+            HStack(spacing: 8) {
+                Text(diagNote.isEmpty ? "诊断：点右边刷新" : diagNote)
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("刷新诊断") {
+                    TaplyTaskNotifications.diagnostics { diagNote = $0 }
+                }
+                .font(.footnote.weight(.semibold)).foregroundStyle(.blue)
+            }
+            .onAppear { TaplyTaskNotifications.diagnostics { diagNote = $0 } }
             if items.isEmpty {
                 TaplyCard {
                     Text("清单是空的。点上面「+ 交代一件事」加第一条。")
@@ -1535,12 +1582,10 @@ private struct TaplySettingsPage: View {
     @AppStorage("taplySiriFastLane") private var siriFastLane = true
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showPreferred = false
-    @State private var showApproval = false
-    @State private var showExpiry = false
     @State private var showAdvanced = false
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "设置", subtitle: "简单事走正门，复杂事 Taply 点屏幕")
+            TaplyHomeSection(openConnection: openConnection)
             TaplyModelSettingsCard()
             TaplyCard {
                 HStack(spacing: 12) {
@@ -1560,12 +1605,6 @@ private struct TaplySettingsPage: View {
                 TaplyRow(icon: "star.fill", color: .orange, title: "常用软件优选",
                          subtitle: "购物拼多多 · 打车高德 · 外卖美团") { showPreferred = true }
                 Divider().padding(.leading, 42)
-                TaplyRow(icon: "checkmark.shield.fill", color: .green, title: "批准闸门",
-                         subtitle: "发送和付款，先经你确认") { showApproval = true }
-                Divider().padding(.leading, 42)
-                TaplyRow(icon: "bell.fill", color: .red, title: "签名到期提醒",
-                         subtitle: "7 天续签，提前提醒你") { showExpiry = true }
-                Divider().padding(.leading, 42)
                 HStack(spacing: 12) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 15, weight: .semibold))
@@ -1582,22 +1621,14 @@ private struct TaplySettingsPage: View {
                 .padding(.vertical, 10)
             }
             TaplyCard {
-                TaplyRow(icon: "infinity", color: .blue, title: "连接与配对",
-                         subtitle: "远程连接、手机回环状态") { openConnection() }
-                Divider().padding(.leading, 42)
                 TaplyRow(icon: "gearshape.fill", color: .gray, title: "高级设置",
-                         subtitle: "连接检查在主页连接与配对里") { showAdvanced = true }
+                         subtitle: "连接检查在上方连接状态里") { showAdvanced = true }
             }
         }
         .sheet(isPresented: $showPreferred) { TaplyPreferredPage() }
-        .sheet(isPresented: $showApproval) {
-            TaplyDetailSheet(detail: TaplyDetail(title: "批准闸门",
-                body: "发送消息、付款这类动作，执行前先在聊天里等你批准，没批准不执行。锁屏和付款须你确认，你在聊天界面时不操作手机，你说开始才动。这个闸门不能关。"))
-        }
-        .sheet(isPresented: $showExpiry) { TaplyExpiryPage() }
         .sheet(isPresented: $showAdvanced) {
             TaplyDetailSheet(detail: TaplyDetail(title: "高级设置",
-                body: "连接检查、配对状态在主页「连接与配对」里看。原 App 的设置页已删除，不再从这里进入。"))
+                body: "连接检查、配对状态在设置页上方连接状态里看，点远程连接或手机回环进入。原 App 的设置页已删除，不再从这里进入。"))
         }
     }
 }
