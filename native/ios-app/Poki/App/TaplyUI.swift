@@ -33,8 +33,7 @@ import Security
 // the set time and still need unlock + user confirmation in chat.
 
 struct TaplyTabView: View {
-    var openConnection: () -> Void
-    var openSettings: () -> Void
+    // No callbacks into the original app's pages: every surface is Taply's own.
     @State private var tab = 0
     var body: some View {
         // Home merged into Settings (user 2026-12-14): three tabs only.
@@ -43,7 +42,7 @@ struct TaplyTabView: View {
                 .tabItem { Image(systemName: "message.fill").accessibilityLabel("聊天") }.tag(0)
             TaplyTasksPage()
                 .tabItem { Image(systemName: "list.bullet").accessibilityLabel("任务") }.tag(1)
-            TaplySettingsPage(openConnection: openConnection, openSettings: openSettings)
+            TaplySettingsPage()
                 .tabItem { Image(systemName: "gearshape").accessibilityLabel("设置") }.tag(2)
         }
         .tint(.blue)
@@ -57,20 +56,152 @@ private struct TaplyHeader: View {
     let subtitle: String
     // Sub-pages only. Home/tasks/settings headers were removed whole
     // (user circled all three 2026-12-14); mascot lives only on command page.
-    @AppStorage("taplyAppName") private var appName = "Taply"
-
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Circle().fill(Color.blue).frame(width: 8, height: 8)
-                Text(appName).font(.headline).foregroundStyle(.blue)
-            }
-            Text(title).font(.system(size: 34, weight: .bold))
+            Text(title).font(.system(size: 28, weight: .bold))
                 .tracking(-0.5)
-            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
+    }
+}
+
+// Final Taply dog (taply-icon-dog-refined-v2), embedded so the chat avatar
+// defaults to the dog even before any asset catalog change lands. A photo the
+// user picks is stored separately and wins; restoring clears it back to this.
+private enum TaplyDefaultDogAvatar {
+    private static let base64 =
+        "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"
+    static let image: UIImage? = Data(base64Encoded: base64).flatMap(UIImage.init(data:))
+}
+
+private struct TaplyDogAvatar: View {
+    var size: CGFloat = 64
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.blue.gradient).frame(width: size, height: size)
+                .shadow(color: .blue.opacity(0.25), radius: 8, y: 3)
+            if let image = TaplyDefaultDogAvatar.image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size).clipShape(Circle())
+            } else {
+                Image(systemName: "dog.fill")
+                    .font(.system(size: size / 2, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: "pawprint.fill")
+                    .font(.system(size: size / 5, weight: .bold)).foregroundStyle(.pink)
+                    .offset(x: size / 3, y: size / 3)
+            }
+        }
     }
 }
 
@@ -87,6 +218,17 @@ private struct TaplyMascotPage: View {
                 Button("完成") { dismiss() }
             }
             Text("改名字和头像").font(.system(size: 32, weight: .bold))
+            HStack {
+                Spacer()
+                if let data = Data(base64Encoded: avatarData),
+                   let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: 64, height: 64).clipShape(Circle())
+                } else {
+                    TaplyDogAvatar(size: 64)
+                }
+                Spacer()
+            }
             TaplyCard {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("名字").font(.body.weight(.semibold))
@@ -200,7 +342,7 @@ private struct TaplyDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: detail.title, subtitle: "Taply")
+            TaplyHeader(title: detail.title, subtitle: "")
             TaplyCard {
                 Text(detail.body).font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -469,7 +611,6 @@ enum TaplyFastLane {
 
 private struct TaplyHomeSection: View {
     @Environment(AppModel.self) private var model
-    var openConnection: () -> Void
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showExpiry = false
     @State private var showRecovery = false
@@ -477,29 +618,30 @@ private struct TaplyHomeSection: View {
     @State private var detail: TaplyDetail? = nil
     @State private var showHistory = false
     @State private var showDeploy = false
+    @State private var showConnection = false
     @AppStorage("taplyExecutor") private var executor = "当前模型"
     var body: some View {
         Group {
             TaplyCard {
-                let connected = taplyRelayLabel(model).0 == "正常"
-                    && taplyLoopbackLabel(model).0 == "正常"
+                let connected = taplyRelayLabel(model).0 == "在线"
+                    && taplyLoopbackLabel(model).0 == "已通"
                 TaplyRow(icon: "checkmark.circle.fill",
                          color: connected ? .green : .orange,
                          title: connected ? "已连接" : "还没连上",
                          subtitle: connected ? "远程与回环都正常" : "点开看连接状态",
                          trailing: connected ? "在线" : "检查",
-                         trailingColor: connected ? .green : .orange) { openConnection() }
+                         trailingColor: connected ? .green : .orange) { showConnection = true }
             }
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
                 TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                          subtitle: taplyRelayHost(model),
-                         trailing: relay.0, trailingColor: relay.1) { openConnection() }
+                         trailing: relay.0, trailingColor: relay.1) { showConnection = true }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                          subtitle: taplyLoopbackSubtitle(model),
-                         trailing: loop.0, trailingColor: loop.1) { openConnection() }
+                         trailing: loop.0, trailingColor: loop.1) { showConnection = true }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "bell.fill", color: .red, title: "签名剩余",
                          subtitle: "到期前提前提醒", trailing: "设置",
@@ -547,9 +689,8 @@ private struct TaplyHomeSection: View {
         .sheet(isPresented: $showExpiry) { TaplyExpiryPage() }
         .sheet(isPresented: $showRecovery) { TaplyRecoveryPage() }
         .sheet(isPresented: $showHistory) { TaplyHistoryPage() }
-        .sheet(isPresented: $showDeploy) {
-            TaplyDeployGuidePage(openConnection: openConnection)
-        }
+        .sheet(isPresented: $showDeploy) { TaplyDeployGuidePage() }
+        .sheet(isPresented: $showConnection) { TaplyConnectionPage() }
         .taplyDetailSheet(item: $detail)
         .taplyCompletionWatermark(isPresented: $showWatermarkPreview,
                                   title: "已完成路线规划",
@@ -628,11 +769,7 @@ private struct TaplyCommandPage: View {
                             Image(uiImage: image).resizable().scaledToFill()
                                 .frame(width: 64, height: 64).clipShape(Circle())
                         } else {
-                            Image(systemName: "dog.fill")
-                                .font(.system(size: 32, weight: .semibold)).foregroundStyle(.white)
-                            Image(systemName: "pawprint.fill")
-                                .font(.system(size: 13, weight: .bold)).foregroundStyle(.pink)
-                                .offset(x: 21, y: 21)
+                            TaplyDogAvatar(size: 64)
                         }
                     }
                 }
@@ -1243,33 +1380,72 @@ private struct TaplyTasksPage: View {
 
 private struct TaplyConnectionPage: View {
     @Environment(AppModel.self) private var model
-    var openConnection: () -> Void
     @State private var detail: TaplyDetail? = nil
     @State private var showDeploy = false
+    @State private var address = ""
+    @State private var note = ""
     var body: some View {
         TaplyPage {
-            TaplyHeader(title: "连接配对", subtitle: "每人部署自己的中继，数据不过他人手")
+            TaplyHeader(title: "连接与配对", subtitle: "每人部署自己的中继，数据不过他人手")
             TaplyCard {
                 let relay = taplyRelayLabel(model)
                 let loop = taplyLoopbackLabel(model)
-                TaplyRow(icon: "wifi", color: .blue, title: "远程连接服务",
+                TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                          subtitle: taplyRelayHost(model),
-                         trailing: relay.0, trailingColor: relay.1) { openConnection() }
-                Divider().padding(.leading, 42)
-                TaplyRow(icon: "sparkles", color: .purple, title: "执行方",
-                         subtitle: "主智能体 · 可操作手机",
-                         trailing: model.relayStatus == .ready ? "已连接" : "未连接",
-                         trailingColor: model.relayStatus == .ready ? .green : .secondary) { openConnection() }
+                         trailing: relay.0, trailingColor: relay.1) {
+                    detail = TaplyDetail(title: "远程连接",
+                        body: "这是中继的真实状态。远程在线只说明中继通，不等于手机回环通，两样都要看。")
+                }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                          subtitle: taplyLoopbackSubtitle(model),
-                         trailing: loop.0, trailingColor: loop.1) { openConnection() }
+                         trailing: loop.0, trailingColor: loop.1) {
+                    detail = TaplyDetail(title: "手机回环",
+                        body: "回环通才能读屏和点按。没通时：小火箭开关打开、包含路由 10.7.0.1/32 打开，会话关掉再打开，密码框出来马上输。")
+                }
+                Divider().padding(.leading, 42)
+                HStack(spacing: 12) {
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 30, height: 30)
+                        .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("远程连接开关").font(.body.weight(.semibold))
+                        Text(model.relayAddress == nil ? "先在下面填中继地址" : "关掉后外面连不进来")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { model.relayEnabled && model.relayAddress != nil },
+                        set: { model.setRelayEnabled($0) })).labelsHidden()
+                }
+                .padding(.vertical, 10)
             }
-            TaplyBlackButton(title: "打开连接设置") { openConnection() }
+            TaplyCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("中继地址").font(.body.weight(.semibold))
+                    TextField("https://你的中继.onrender.com", text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                    Text("部署好自己的中继后，把网址填这里保存。配对密钥在部署时生成，不要发给别人。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if !note.isEmpty {
+                        Text(note).font(.footnote.weight(.semibold))
+                            .foregroundStyle(note.hasPrefix("已保存") ? .green : .red)
+                    }
+                }
+                .padding(.vertical, 14)
+            }
+            TaplyBlackButton(title: "保存中继地址") {
+                let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+                note = model.setRelay(text) ? "已保存，正在连接。" : "地址不对，检查有没有抄错，要带 https://。"
+            }
             TaplyCard {
                 TaplyRow(icon: "arrow.triangle.2.circlepath", color: .teal,
                          title: "部署自己的中继",
-                         subtitle: "半自动引导 · 需登录 Render 确认") { showDeploy = true }
+                         subtitle: "半自动引导 · 一步一步教你") { showDeploy = true }
                 Divider().padding(.leading, 42)
                 TaplyRow(icon: "shield.fill", color: .green, title: "安全说明",
                          subtitle: "锁屏和付款须你确认") {
@@ -1277,13 +1453,10 @@ private struct TaplyConnectionPage: View {
                         body: "锁屏和付款须你确认；发送和付款先经你批准；你在聊天界面时不操作手机，你说开始才动。")
                 }
             }
-            Text("部署后生成配对地址，填回连接设置即可")
-                .font(.footnote).foregroundStyle(.secondary)
         }
+        .onAppear { if address.isEmpty { address = model.relayAddress?.origin.absoluteString ?? "" } }
         .taplyDetailSheet(item: $detail)
-        .sheet(isPresented: $showDeploy) {
-            TaplyDeployGuidePage(openConnection: openConnection)
-        }
+        .sheet(isPresented: $showDeploy) { TaplyDeployGuidePage() }
     }
 }
 
@@ -1295,9 +1468,9 @@ private struct TaplyConnectionPage: View {
 
 private struct TaplyDeployGuidePage: View {
     @Environment(AppModel.self) private var model
-    var openConnection: () -> Void
     @State private var step = 1
     @State private var pastedAddress = ""
+    @State private var note = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -1326,28 +1499,35 @@ private struct TaplyDeployGuidePage: View {
                 TaplyCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("复制配对地址填回").font(.headline)
-                        Text("部署好后 Render 会给你一个网址，复制它，点下面按钮打开连接设置，把网址填进去保存。\n\n卡住怎么办：找不到网址就回 Render 服务页顶部看，形如 xxx.onrender.com。")
+                        Text("部署好后 Render 会给你一个网址，复制它粘在下面，点保存。\n\n卡住怎么办：找不到网址就回 Render 服务页顶部看，形如 xxx.onrender.com。")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        TextField("先把网址粘在这里备着", text: $pastedAddress)
+                        TextField("把网址粘在这里", text: $pastedAddress)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                     }
                     .padding(.vertical, 14)
                 }
-                TaplyBlackButton(title: "打开连接设置填地址") { openConnection() }
+                if !note.isEmpty {
+                    Text(note).font(.footnote.weight(.semibold))
+                        .foregroundStyle(note.hasPrefix("已保存") ? .green : .red)
+                }
+                TaplyBlackButton(title: "保存中继地址") {
+                    let text = pastedAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                    note = model.setRelay(text) ? "已保存，点下一步看状态。" : "地址不对，检查有没有抄错，要带 https://。"
+                }
             } else {
                 TaplyCard {
                     let relay = taplyRelayLabel(model)
                     let loop = taplyLoopbackLabel(model)
                     TaplyRow(icon: "wifi", color: .blue, title: "远程连接",
                              subtitle: taplyRelayHost(model),
-                             trailing: relay.0, trailingColor: relay.1) { openConnection() }
+                             trailing: relay.0, trailingColor: relay.1) { note = "远程连接：\(relay.0)" }
                     Divider().padding(.leading, 42)
                     TaplyRow(icon: "iphone", color: .green, title: "手机回环",
                              subtitle: taplyLoopbackSubtitle(model),
-                             trailing: loop.0, trailingColor: loop.1) { openConnection() }
+                             trailing: loop.0, trailingColor: loop.1) { note = "手机回环：\(loop.0)" }
                 }
-                Text("两行都显示在线/已通就是接好了。没通怎么办：等一分钟让免费服务醒来，再回连接页看；还不行就核对填回的网址有没有抄错。")
+                Text("两行都显示正常就是接好了。没通怎么办：等一分钟让免费服务醒来，再回来看；还不行就核对填回的网址有没有抄错。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
@@ -1463,9 +1643,11 @@ private struct TaplyRecoveryPage: View {
             }
             TaplyCard {
                 TaplyRow(icon: "stethoscope", color: .gray, title: "连接检查",
-                         subtitle: "设置 → 此 App → 高级 → 调试") {
+                         subtitle: "看远程与回环真实状态") {
+                    let relay = taplyRelayLabel(model)
+                    let loop = taplyLoopbackLabel(model)
                     detail = TaplyDetail(title: "连接检查",
-                        body: "连接检查在原设置里：打开设置页，拉到最底「此 App」→「高级」→「调试」→「连接检查」。这一行只是指路，不直接跳转。")
+                        body: "远程连接：\(relay.0)（\(taplyRelayHost(model))）。手机回环：\(loop.0)，\(taplyLoopbackSubtitle(model))。两样都正常才能操作手机；远程正常回环不通，先开小火箭回环路由，再关开会话。")
                 }
             }
             Text("恢复不了就杀掉重开 Taply 再试")
@@ -1574,18 +1756,22 @@ private struct TaplyModelSettingsCard: View {
     }
 }
 
+private var taplyVersionText: String {
+    let info = Bundle.main.infoDictionary
+    let version = info?["CFBundleShortVersionString"] as? String ?? ""
+    let build = info?["CFBundleVersion"] as? String ?? ""
+    return build.isEmpty ? "Taply \(version)" : "Taply \(version) (\(build))"
+}
+
 // MARK: - Settings + preferred apps
 
 private struct TaplySettingsPage: View {
-    var openConnection: () -> Void
-    var openSettings: () -> Void
     @AppStorage("taplySiriFastLane") private var siriFastLane = true
     @AppStorage("taplyCompletionPrompt") private var completionPrompt = true
     @State private var showPreferred = false
-    @State private var showAdvanced = false
     var body: some View {
         TaplyPage {
-            TaplyHomeSection(openConnection: openConnection)
+            TaplyHomeSection()
             TaplyModelSettingsCard()
             TaplyCard {
                 HStack(spacing: 12) {
@@ -1620,16 +1806,12 @@ private struct TaplySettingsPage: View {
                 }
                 .padding(.vertical, 10)
             }
-            TaplyCard {
-                TaplyRow(icon: "gearshape.fill", color: .gray, title: "高级设置",
-                         subtitle: "连接检查在上方连接状态里") { showAdvanced = true }
-            }
+            Text(taplyVersionText)
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 6)
         }
         .sheet(isPresented: $showPreferred) { TaplyPreferredPage() }
-        .sheet(isPresented: $showAdvanced) {
-            TaplyDetailSheet(detail: TaplyDetail(title: "高级设置",
-                body: "连接检查、配对状态在设置页上方连接状态里看，点远程连接或手机回环进入。原 App 的设置页已删除，不再从这里进入。"))
-        }
     }
 }
 
