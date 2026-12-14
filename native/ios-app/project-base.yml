@@ -59,6 +59,7 @@ targets:
       path: Poki/Info.plist
       properties:
         CFBundleDisplayName: $(POKI_DISPLAY_NAME)
+        CFBundleName: $(POKI_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         PokiAppGroup: $(POKI_APP_GROUP)
@@ -93,19 +94,19 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: ["$(POKI_BUNDLE_ID).refresh"]
         # Documents/AgentBackup holds the agent's memory backup, which Poki Setup copies off and puts back.
         UIFileSharingEnabled: true
-        NSLocationWhenInUseUsageDescription: Poki keeps running in the background while it is on, so agents can reach this iPhone. Poki does not record or send your location.
-        NSLocationAlwaysAndWhenInUseUsageDescription: Poki keeps running in the background while it is on, so agents can reach this iPhone. Poki does not record or send your location.
+        NSLocationWhenInUseUsageDescription: Taply keeps running in the background while it is on, so agents can reach this iPhone. Taply does not record or send your location.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Taply keeps running in the background while it is on, so agents can reach this iPhone. Taply does not record or send your location.
         CFBundleURLTypes:
           - CFBundleURLName: nz.zheha.poki
             CFBundleURLSchemes: [poki]
-        NSLocalNetworkUsageDescription: Poki connects to this iPhone's own developer services to pair with it and to run the automation, and to the voice bridge on your Mac.
-        NSFaceIDUsageDescription: Poki uses Face ID to unlock Screen History, so only you can open it.
-        NSPhotoLibraryAddUsageDescription: Poki adds pictures you fetch from your paired Mac to Photos so you can attach them to a message.
-        NSPhotoLibraryUsageDescription: Poki shows your recent photos when you add to a message, so you can send one with a tap.
-        NSCameraUsageDescription: Poki uses the camera to take photos you send in a message, and to scan the pairing code Poki Setup shows on your computer.
-        NSMicrophoneUsageDescription: Poki listens while you talk to it in Voice, and sends that audio to OpenAI to understand what you ask.
-        NSSpeechRecognitionUsageDescription: Poki uses speech recognition for dictation, to transcribe app audio on this iPhone, and to turn your recording into a text task if live voice can’t connect.
-        NSScreenCaptureUsageDescription: Poki listens to app audio you choose to share so it can answer questions about it.
+        NSLocalNetworkUsageDescription: Taply connects to this iPhone's own developer services to pair with it and to run the automation, and to the voice bridge on your Mac.
+        NSFaceIDUsageDescription: Taply uses Face ID to unlock Screen History, so only you can open it.
+        NSPhotoLibraryAddUsageDescription: Taply adds pictures you fetch from your paired Mac to Photos so you can attach them to a message.
+        NSPhotoLibraryUsageDescription: Taply shows your recent photos when you add to a message, so you can send one with a tap.
+        NSCameraUsageDescription: Taply uses the camera to take photos you send in a message, and to scan the pairing code the setup app shows on your computer.
+        NSMicrophoneUsageDescription: Taply listens while you talk to it in Voice, and sends that audio to OpenAI to understand what you ask.
+        NSSpeechRecognitionUsageDescription: Taply uses speech recognition for dictation, to transcribe app audio on this iPhone, and to turn your recording into a text task if live voice can鈥檛 connect.
+        NSScreenCaptureUsageDescription: Taply listens to app audio you choose to share so it can answer questions about it.
         # The voice bridge runs on the person's Mac on the local network, over plain HTTP.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -220,6 +221,7 @@ targets:
       path: PokiWidgets/Info.plist
       properties:
         CFBundleDisplayName: Taply
+        CFBundleName: Taply
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         PokiAppGroup: $(POKI_APP_GROUP)
