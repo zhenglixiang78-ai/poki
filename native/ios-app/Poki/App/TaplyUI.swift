@@ -728,7 +728,7 @@ private final class TaplyDictation: ObservableObject {
 
     private func start() async {
         status = ""
-        let micOK = await AVAudioApplication.shared.requestRecordPermission()
+        let micOK = await AVAudioApplication.requestRecordPermission()
         guard micOK else { status = "没给麦克风权限，去设置里打开再试。"; return }
         let speechStatus = await withCheckedContinuation { cont in
             SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
@@ -1153,7 +1153,11 @@ private enum TaplyTaskNotifications {
             center.getPendingNotificationRequests { pending in
                 center.getDeliveredNotifications { delivered in
                     let mine = pending.filter { $0.identifier.hasPrefix("taply-task-") }
-                    let nextDate = mine.compactMap { $0.trigger?.nextTriggerDate() }.min()
+                    let nextDate = mine.compactMap { req -> Date? in
+                        if let t = req.trigger as? UNTimeIntervalNotificationTrigger { return t.nextTriggerDate() }
+                        if let t = req.trigger as? UNCalendarNotificationTrigger { return t.nextTriggerDate() }
+                        return nil
+                    }.min()
                     let next = nextDate.map {
                         "，最近一条\(max(0, Int($0.timeIntervalSinceNow)))秒后"
                     } ?? ""
