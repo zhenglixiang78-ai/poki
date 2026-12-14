@@ -277,25 +277,12 @@ struct RootView: View {
     }
 
     @ViewBuilder private var mainNavigation: some View {
-        if let sidebarWidth {
-            // Two plain stacks side by side, not a NavigationSplitView: its sidebar is a floating panel
-            // on iOS 26, set in from the top edge. The left stack is the iPhone's drawer as it is.
-            HStack(spacing: 0) {
-                NavigationStack { sessions }
-                    .frame(width: sidebarWidth)
-                Divider().ignoresSafeArea()
-                NavigationStack {
-                    destination(wide, split: true).id(wide)
-                        .navigationDestination(for: SetupStep.self) { SetupStepPage(step: $0).toolbar(.visible, for: .navigationBar) }
-                }
-            }
-        } else {
-            NavigationStack(path: $home) {
-                chatPage(split: false)
-                    .navigationDestination(for: HomeRoute.self) { destination($0, split: false) }
-                    .navigationDestination(for: SetupStep.self) { SetupStepPage(step: $0).toolbar(.visible, for: .navigationBar) }
-            }
-            .threadsDrawer(isOpen: $threadsOpen, enabled: home.isEmpty) { sessions }
+        // Taply: original conversations drawer and sidebar deleted. No left
+        // swipe, no Poki title / new-chat / original settings gear surface.
+        NavigationStack(path: $home) {
+            chatPage(split: false)
+                .navigationDestination(for: HomeRoute.self) { destination($0, split: false) }
+                .navigationDestination(for: SetupStep.self) { SetupStepPage(step: $0).toolbar(.visible, for: .navigationBar) }
         }
     }
 
