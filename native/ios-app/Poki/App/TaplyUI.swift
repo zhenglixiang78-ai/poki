@@ -86,20 +86,21 @@ struct TaplyTabView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if !keyboardVisible {
-                VStack(spacing: 0) {
-                    Divider()
-                    HStack(spacing: 0) {
-                        tabButton(0, "message.fill", "鑱婂ぉ")
-                        tabButton(1, "list.bullet", "浠诲姟")
-                        tabButton(2, "gearshape", "璁剧疆")
-                    }
-                    .padding(.horizontal, 24)
+                HStack(spacing: 0) {
+                    tabButton(0, "message.fill", "鑱婂ぉ")
+                    tabButton(1, "list.bullet", "浠诲姟")
+                    tabButton(2, "gearshape", "璁剧疆")
                 }
-                .background(.ultraThinMaterial)
+                .padding(.horizontal, 8)
+                .background(Color(.systemBackground), in: Capsule())
+                .overlay(Capsule().stroke(Color.primary.opacity(0.08)))
+                .padding(.horizontal, 72)
+                .padding(.top, 4)
+                .padding(.bottom, 2)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color(.systemBackground))
         .tint(.blue)
         .animation(.easeInOut(duration: 0.25), value: keyboardVisible)
         .onReceive(NotificationCenter.default.publisher(
@@ -943,26 +944,31 @@ private struct TaplyCommandPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.top, 6)
             }
-            // Bottom bar: + photos/videos, input, voice, send.
-            HStack(spacing: 10) {
+            // One fused input container (user 2026-12-14): + on the left,
+            // text in the middle, mic and send arrow inside the right end
+            // 鈥?no floating circles outside the field. Send is grey with
+            // no text, black with text; mic is a plain icon, red while
+            // listening.
+            HStack(alignment: .bottom, spacing: 2) {
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 9,
                              matching: .any(of: [.images, .videos])) {
                     Image(systemName: "plus").font(.body.weight(.semibold))
-                        .foregroundStyle(.primary).frame(width: 44, height: 44)
-                        .background(Color(.systemGroupedBackground), in: Circle())
+                        .foregroundStyle(.secondary).frame(width: 36, height: 40)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("娣诲姞鐓х墖鎴栬棰?)
                 TextField("璇磋骞蹭粈涔堚€?, text: $draft, axis: .vertical)
                     .lineLimit(1...3).focused($inputFocused)
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(Color(.systemGroupedBackground), in: Capsule())
+                    .padding(.vertical, 10)
                 Button {
                     dictation.onTranscript = { draft = $0 }
                     dictation.toggle(baseText: draft)
                 } label: {
                     Image(systemName: dictation.isListening ? "stop.fill" : "mic.fill")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white).frame(width: 44, height: 44)
-                        .background(dictation.isListening ? Color.red : Color.blue, in: Circle())
+                        .foregroundStyle(dictation.isListening ? Color.red : Color.secondary)
+                        .frame(width: 36, height: 40)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(dictation.isListening ? "鍋滄鍚啓" : "璇煶杈撳叆锛岀偣涓€涓嬪紑濮嬪惉鍐?)
                 Button {
@@ -971,13 +977,19 @@ private struct TaplyCommandPage: View {
                     inputFocused = false
                     if sensitive { pendingApproval = true } else { save() }
                 } label: {
-                    Image(systemName: "arrow.up").font(.body.weight(.bold))
-                        .foregroundStyle(.white).frame(width: 44, height: 44)
-                        .background(draft.isEmpty ? Color.gray : Color.blue, in: Circle())
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(draft.trimmingCharacters(in: .whitespaces).isEmpty
+                                         ? Color(.systemGray3) : Color.primary)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
                 }
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityLabel("鍙戦€佹秷鎭?)
             }
+            .padding(.horizontal, 6)
+            .background(Color(.systemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(.horizontal, 12).padding(.vertical, 8)
         }
         .background(Color(.systemBackground))
